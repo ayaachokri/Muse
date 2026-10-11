@@ -1,0 +1,83 @@
+/*
+ * MUSE chrome tokens (--ui-*). These style the APPLICATION, never the user's page.
+ * Page aesthetics use a separate --muse-* namespace (see features/aesthetics).
+ * See docs/DESIGN_SYSTEM.md.
+ */
+:root {
+  /* Surfaces — warm paper */
+  --ui-bg: #f6f1e7;
+  --ui-surface: #fbf8f2;
+  --ui-surface-raised: #ffffff;
+  --ui-surface-sunken: #efe8da;
+  --ui-border: #e2d9c7;
+  --ui-border-strong: #cfc3ab;
+
+  /* Text */
+  --ui-text: #2b2622;
+  --ui-text-muted: #6b6258;
+  --ui-text-faint: #8f857a;
+
+  /* Accent (vermilion) */
+  --ui-accent: #c23b14;
+  --ui-accent-hover: #a8320f;
+  --ui-accent-strong: #8f2a0c;
+  --ui-accent-contrast: #ffffff;
+  --ui-accent-soft: #f9ded3;
+
+  /* Status */
+  --ui-success: #2f7d4f;
+  --ui-success-soft: #dff1e6;
+  --ui-warning: #b7791f;
+  --ui-warning-soft: #fbefd5;
+  --ui-danger: #b42318;
+  --ui-focus-ring: #2457d6;
+
+  /* Typography */
+  --ui-font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --ui-font-body: 'Figtree', 'Segoe UI', system-ui, sans-serif;
+  --ui-font-mono: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+
+  --ui-text-xs: 0.6875rem;
+  --ui-text-sm: 0.75rem;
+  --ui-text-md: 0.875rem;
+  --ui-text-lg: 1.125rem;
+  --ui-text-xl: 1.5rem;
+  --ui-text-2xl: 2rem;
+  --ui-text-3xl: 2.75rem;
+
+  /* Spacing (4px base) */
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 24px;
+  --ui-space-6: 32px;
+  --ui-space-7: 48px;
+  --ui-space-8: 64px;
+
+  /* Radii */
+  --ui-radius-xs: 4px;
+  --ui-radius-sm: 8px;
+  --ui-radius-md: 12px;
+  --ui-radius-lg: 20px;
+  --ui-radius-pill: 999px;
+
+  /* Elevation (soft, warm) */
+  --ui-shadow-1: 0 1px 2px rgb(60 40 20 / 0.08);
+  --ui-shadow-2: 0 4px 12px rgb(60 40 20 / 0.1);
+  --ui-shadow-3: 0 14px 34px rgb(60 40 20 / 0.16);
+
+  /* Motion */
+  --ui-dur-fast: 120ms;
+  --ui-dur-base: 200ms;
+  --ui-dur-slow: 360ms;
+  --ui-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Layout */
+  --ui-sidebar-width: 272px;
+
+  /* Paper grain (inline SVG noise; allowed by CSP img-src data:) */
+  --ui-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .36  0 0 0 0 .27  0 0 0 0 .16  0 0 0 .09 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+
+  color-scheme: light;
+}

@@ -1,0 +1,15 @@
+.card {
+  background: var(--ui-surface-raised);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  box-shadow: var(--ui-shadow-1);
+}
+.raised {
+  box-shadow: var(--ui-shadow-2);
+}
+.tinted {
+  background: var(--ui-surface);
+}
+.padded {
+  padding: var(--ui-space-5);
+}

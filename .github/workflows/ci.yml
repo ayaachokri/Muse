@@ -1,0 +1,23 @@
+name: CI
+on:
+  push:
+    branches: [main, 'phase-*/**']
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      # Launches the real built app and checks security + IPC + DB through DevTools.
+      - run: node scripts/smoke.mjs
+        continue-on-error: true # promote to blocking once it has been green for a while

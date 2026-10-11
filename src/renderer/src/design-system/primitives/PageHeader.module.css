@@ -1,0 +1,33 @@
+.header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--ui-space-5);
+  margin-bottom: var(--ui-space-6);
+}
+.eyebrow {
+  font: 700 var(--ui-text-xs) / 1 var(--ui-font-body);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ui-accent);
+  margin-bottom: var(--ui-space-3);
+}
+.title {
+  font-size: var(--ui-text-3xl);
+  letter-spacing: -0.01em;
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 1;
+}
+.desc {
+  margin-top: var(--ui-space-3);
+  color: var(--ui-text-muted);
+  font-size: var(--ui-text-lg);
+  max-width: 56ch;
+  line-height: 1.5;
+}
+.actions {
+  display: flex;
+  gap: var(--ui-space-3);
+  flex-shrink: 0;
+}

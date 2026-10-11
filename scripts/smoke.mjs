@@ -1,0 +1,292 @@
+// Launches the BUILT app headlessly and checks it through the Chrome DevTools Protocol.
+// Usage (Linux CI/sandbox): xvfb-run -a node scripts/smoke.mjs   |   Windows: node scripts/smoke.mjs
+import { spawn } from 'node:child_process'
+import { createRequire } from 'node:module'
+import { mkdtempSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import Database from 'better-sqlite3'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const require = createRequire(import.meta.url)
+const electronBin = require('electron')
+const userData = mkdtempSync(join(tmpdir(), 'muse-smoke-'))
+const port = 9333
+const extra = process.platform === 'linux' ? ['--no-sandbox'] : [] // container-only OS-sandbox workaround
+
+const child = spawn(
+  electronBin,
+  ['.', `--remote-debugging-port=${port}`, `--user-data-dir=${userData}`, ...extra],
+  {
+    stdio: ['ignore', 'pipe', 'pipe']
+  }
+)
+let log = ''
+child.stdout.on('data', (d) => (log += d))
+child.stderr.on('data', (d) => (log += d))
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const results = []
+const check = (name, pass, detail = '') => {
+  results.push(pass)
+  console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${detail ? '  → ' + detail : ''}`)
+}
+
+async function getTarget() {
+  for (let i = 0; i < 60; i++) {
+    try {
+      const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
+      const page = list.find((t) => t.type === 'page' && t.url.startsWith('file:'))
+      if (page) return page
+    } catch {
+      /* not up yet */
+    }
+    await sleep(500)
+  }
+  throw new Error('Electron window did not appear.\n' + log)
+}
+
+const consoleProblems = []
+function cdp(wsUrl) {
+  const ws = new WebSocket(wsUrl)
+  let id = 0
+  const pending = new Map()
+  ws.onmessage = (m) => {
+    const msg = JSON.parse(m.data)
+    if (msg.method === 'Runtime.exceptionThrown')
+      consoleProblems.push(
+        'exception: ' +
+          (msg.params.exceptionDetails.exception?.description ?? msg.params.exceptionDetails.text)
+      )
+    if (msg.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(msg.params.type))
+      consoleProblems.push(
+        msg.params.type + ': ' + msg.params.args.map((a) => a.value ?? a.description).join(' ')
+      )
+    if (msg.method === 'Log.entryAdded' && ['error', 'warning'].includes(msg.params.entry.level))
+      consoleProblems.push('log ' + msg.params.entry.level + ': ' + msg.params.entry.text)
+    if (msg.id && pending.has(msg.id)) {
+      pending.get(msg.id)(msg)
+      pending.delete(msg.id)
+    }
+  }
+  const opened = new Promise((r) => (ws.onopen = r))
+  const evaluate = async (expression) => {
+    await opened
+    const msgId = ++id
+    const p = new Promise((r) => pending.set(msgId, r))
+    ws.send(
+      JSON.stringify({
+        id: msgId,
+        method: 'Runtime.evaluate',
+        params: {
+          expression,
+          awaitPromise: true,
+          returnByValue: true,
+          allowUnsafeEvalBlockedByCSP: false
+        }
+      })
+    )
+    const res = await p
+    return res.result?.result?.value
+  }
+  const send = async (method, params = {}) => {
+    await opened
+    const msgId = ++id
+    const p = new Promise((r) => pending.set(msgId, r))
+    ws.send(JSON.stringify({ id: msgId, method, params }))
+    return p
+  }
+  return { evaluate, send, close: () => ws.close() }
+}
+
+try {
+  const target = await getTarget()
+  const page = cdp(target.webSocketDebuggerUrl)
+  for (const domain of ['Runtime', 'Log', 'Page']) await page.send(`${domain}.enable`)
+  await page.send('Page.reload') // reload so errors thrown during startup are captured too
+  await sleep(2000) // let React render + IPC resolve
+
+  check('window title is MUSE', (await page.evaluate('document.title')) === 'MUSE')
+  check(
+    'renderer has no Node globals',
+    (await page.evaluate(
+      `['require','process','Buffer','module'].every(k => typeof window[k] === 'undefined')`
+    )) === true
+  )
+  check(
+    'window.muse exposes only {app, db}',
+    JSON.stringify(await page.evaluate('Object.keys(window.muse).sort()')) === '["app","db"]'
+  )
+  check(
+    'ipcRenderer is NOT exposed',
+    (await page.evaluate(
+      'typeof window.ipcRenderer === "undefined" && typeof window.electron === "undefined"'
+    )) === true
+  )
+
+  const info = await page.evaluate('window.muse.app.info()')
+  check(
+    'app:info round-trips through validated IPC',
+    info?.ok === true && info.data.name === 'MUSE',
+    info?.ok
+      ? `${info.data.name} ${info.data.version}, Electron ${info.data.electron}`
+      : JSON.stringify(info)
+  )
+
+  const health = await page.evaluate('window.muse.db.health()')
+  check(
+    'db:health → schema migrated, WAL, FK on, FTS ok',
+    health?.ok &&
+      health.data.schemaVersion === 1 &&
+      health.data.journalMode === 'wal' &&
+      health.data.foreignKeys &&
+      health.data.searchIndexOk,
+    health?.ok
+      ? `schema v${health.data.schemaVersion}, sqlite ${health.data.sqliteVersion}, ${health.data.tables} tables`
+      : JSON.stringify(health)
+  )
+
+  check('muse.db created in userData', existsSync(join(userData, 'muse.db')))
+
+  // --- navigation: every screen is reachable through the sidebar -----------------------------
+  const goTo = async (label) => {
+    await page.evaluate(
+      `[...document.querySelectorAll('aside a')].find((a) => a.textContent.trim() === ${JSON.stringify(label)})?.click()`
+    )
+    await sleep(500)
+    return page.evaluate(`document.querySelector('main h1')?.innerText ?? ''`)
+  }
+  const bodyHas = (text) =>
+    page.evaluate(
+      `document.body.innerText.toLowerCase().includes(${JSON.stringify(text.toLowerCase())})`
+    )
+
+  check(
+    'Home screen renders its greeting',
+    /what will you create/i.test(
+      await page.evaluate(`document.querySelector('main h1')?.innerText ?? ''`)
+    )
+  )
+  check(
+    'sidebar → Notebooks',
+    (await goTo('Notebooks')) === 'Notebooks' && (await bodyHas('Not implemented yet')) === true
+  )
+  check('sidebar → Favorites', (await goTo('Favorites')) === 'Favorites')
+  check(
+    'sidebar → Aesthetics shows 6 preview cards',
+    (await goTo('Aesthetics')) === 'Aesthetics' &&
+      (await page.evaluate(`document.querySelectorAll('main article').length`)) === 6
+  )
+  check(
+    'every gallery card is labelled "Preview only"',
+    (await page.evaluate(
+      `[...document.querySelectorAll('main article')].every((a) => a.innerText.toLowerCase().includes('preview only'))`
+    )) === true
+  )
+  check(
+    'sidebar → Settings shows live DB + isolation status',
+    (await goTo('Settings')) === 'Settings' &&
+      (await bodyHas('OK — schema v1')) &&
+      (await bodyHas('none (sandboxed)'))
+  )
+  check(
+    'active nav link is marked aria-current',
+    (await page.evaluate(
+      `document.querySelector('aside a[aria-current="page"]')?.textContent.trim()`
+    )) === 'Settings'
+  )
+  check('sidebar → Home (logo link)', /what will you create/i.test(await goTo('Home')))
+
+  const loadedFonts = await page.evaluate(
+    `[...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, ''))`
+  )
+  check(
+    'bundled fonts load (Fraunces, Figtree)',
+    ['Fraunces', 'Figtree'].every((f) => loadedFonts.includes(f)),
+    loadedFonts.join(', ')
+  )
+
+  check(
+    'no console errors or warnings while loading and navigating every screen',
+    consoleProblems.length === 0,
+    consoleProblems.join(' | ')
+  )
+
+  const csp = await page.evaluate(
+    'document.querySelector(\'meta[http-equiv="Content-Security-Policy"]\')?.content ?? ""'
+  )
+  check(
+    'strict CSP active (no unsafe-inline scripts)',
+    csp.includes("script-src 'self';") && !csp.includes('unsafe-eval')
+  )
+
+  const evalBlocked = await page.evaluate(
+    '(() => { try { eval("1+1"); return false } catch { return true } })()'
+  )
+  check('CSP blocks eval()', evalBlocked === true)
+
+  const blockedFetch = await page.evaluate(
+    'fetch("https://example.com").then(() => false, () => true)'
+  )
+  check('CSP blocks outbound fetch to the internet', blockedFetch === true)
+
+  // --- muse-asset:// protocol, end to end -------------------------------------------------
+  const loadsAsImage = (url) =>
+    page.evaluate(
+      `new Promise((res) => { const i = new Image(); i.onload = () => res(i.naturalWidth); i.onerror = () => res(-1); i.src = ${JSON.stringify(url)} })`
+    )
+
+  check(
+    'fetch() to muse-asset:// is blocked by connect-src (assets are <img>/CSS only)',
+    (await page.evaluate(
+      'fetch("muse-asset://" + "0".repeat(64)).then(() => false, () => true)'
+    )) === true
+  )
+  check(
+    'unknown asset hash does not render',
+    (await loadsAsImage('muse-asset://' + '0'.repeat(64))) === -1
+  )
+  check(
+    'path-traversal asset URL does not render',
+    (await loadsAsImage('muse-asset://..%2f..%2fetc%2fpasswd')) === -1
+  )
+
+  // Insert a real 1x1 PNG into the store the way the asset service will in Phase 5.
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64'
+  )
+  const hash = createHash('sha256').update(png).digest('hex')
+  mkdirSync(join(userData, 'assets', hash.slice(0, 2)), { recursive: true })
+  writeFileSync(join(userData, 'assets', hash.slice(0, 2), `${hash}.png`), png)
+  const side = new Database(join(userData, 'muse.db'))
+  side
+    .prepare(
+      "INSERT INTO assets (id, kind, mime, ext, byte_size, created_at) VALUES (?, 'image', 'image/png', 'png', ?, ?)"
+    )
+    .run(hash, png.length, Date.now())
+  side.close()
+  check(
+    'valid asset renders through muse-asset:// (1x1 PNG)',
+    (await loadsAsImage(`muse-asset://${hash}`)) === 1
+  )
+
+  const popup = await page.evaluate(
+    '(() => { const w = window.open("https://example.com"); return w === null })()'
+  )
+  check('window.open() is denied', popup === true)
+
+  page.close()
+} catch (e) {
+  console.log('ERROR', e.message)
+  results.push(false)
+} finally {
+  child.kill()
+  await sleep(500)
+}
+const failed = results.filter((r) => !r).length
+console.log(`\n${results.length - failed}/${results.length} checks passed`)
+if (failed) {
+  console.log('\n--- app log ---\n' + log.slice(-2000))
+}
+process.exit(failed ? 1 : 0)

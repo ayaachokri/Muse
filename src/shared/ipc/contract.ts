@@ -1,0 +1,37 @@
+import { z } from 'zod'
+import { Channels } from './channels'
+
+export const AppInfoSchema = z.object({
+  name: z.string(),
+  version: z.string(),
+  electron: z.string(),
+  chrome: z.string(),
+  node: z.string(),
+  platform: z.string(),
+  packaged: z.boolean()
+})
+export type AppInfo = z.infer<typeof AppInfoSchema>
+
+export const DbHealthSchema = z.object({
+  schemaVersion: z.number().int().nonnegative(),
+  journalMode: z.string(),
+  foreignKeys: z.boolean(),
+  sqliteVersion: z.string(),
+  tables: z.number().int().nonnegative(),
+  searchIndexOk: z.boolean(),
+  noteCount: z.number().int().nonnegative()
+})
+export type DbHealth = z.infer<typeof DbHealthSchema>
+
+/**
+ * Single source of truth for every channel: request schema + response schema.
+ * Main validates requests AND responses against this; preload and renderer only use the types.
+ */
+export const contract = {
+  [Channels.appInfo]: { req: z.undefined(), res: AppInfoSchema },
+  [Channels.dbHealth]: { req: z.undefined(), res: DbHealthSchema }
+} as const
+
+export type Channel = keyof typeof contract
+export type Req<C extends Channel> = z.infer<(typeof contract)[C]['req']>
+export type Res<C extends Channel> = z.infer<(typeof contract)[C]['res']>

@@ -1,0 +1,27 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: var(--ui-radius-pill);
+  font: 600 var(--ui-text-xs) / 1.4 var(--ui-font-body);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.neutral {
+  background: var(--ui-surface-sunken);
+  color: var(--ui-text-muted);
+}
+.accent {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-strong);
+}
+.success {
+  background: var(--ui-success-soft);
+  color: var(--ui-success);
+}
+.warning {
+  background: var(--ui-warning-soft);
+  color: var(--ui-warning);
+}

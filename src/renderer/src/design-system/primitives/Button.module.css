@@ -1,0 +1,59 @@
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-2);
+  font: 600 var(--ui-text-md) / 1 var(--ui-font-body);
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-sm);
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background var(--ui-dur-fast) var(--ui-ease-out),
+    transform var(--ui-dur-fast) var(--ui-ease-out),
+    box-shadow var(--ui-dur-fast) var(--ui-ease-out),
+    border-color var(--ui-dur-fast) var(--ui-ease-out);
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.md {
+  padding: 11px 18px;
+}
+.sm {
+  padding: 8px 12px;
+  font-size: var(--ui-text-sm);
+}
+
+.primary {
+  background: var(--ui-accent);
+  color: var(--ui-accent-contrast);
+  box-shadow: var(--ui-shadow-1);
+}
+.primary:hover {
+  background: var(--ui-accent-hover);
+  box-shadow: var(--ui-shadow-2);
+}
+
+.secondary {
+  background: var(--ui-surface-raised);
+  color: var(--ui-text);
+  border-color: var(--ui-border-strong);
+}
+.secondary:hover {
+  background: var(--ui-surface-sunken);
+}
+
+.ghost {
+  background: transparent;
+  color: var(--ui-text);
+}
+.ghost:hover {
+  background: var(--ui-surface-sunken);
+}

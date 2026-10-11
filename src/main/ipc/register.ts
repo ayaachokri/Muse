@@ -1,0 +1,36 @@
+import { app, ipcMain } from 'electron'
+import { Channels } from '@shared/ipc/channels'
+import type { Channel } from '@shared/ipc/contract'
+import type { Db } from '../db/connection'
+import { getDbHealth } from '../db/health'
+import { isTrustedSender } from '../security'
+import { dispatch, type Handler } from './dispatch'
+
+function handle<C extends Channel>(channel: C, handler: Handler<C>): void {
+  ipcMain.handle(channel, (event, raw: unknown) =>
+    dispatch(
+      channel,
+      {
+        senderUrl: event.senderFrame?.url,
+        isTrusted: isTrustedSender,
+        onError: (ch, err) => console.error(`[ipc:${ch}]`, err)
+      },
+      raw,
+      handler
+    )
+  )
+}
+
+export function registerIpc(db: Db): void {
+  handle(Channels.appInfo, () => ({
+    name: app.getName(),
+    version: app.getVersion(),
+    electron: process.versions.electron ?? 'unknown',
+    chrome: process.versions.chrome ?? 'unknown',
+    node: process.versions.node,
+    platform: process.platform,
+    packaged: app.isPackaged
+  }))
+
+  handle(Channels.dbHealth, () => getDbHealth(db))
+}
