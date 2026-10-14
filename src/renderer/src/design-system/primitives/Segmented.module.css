@@ -1,0 +1,32 @@
+.group {
+  display: inline-flex;
+  padding: 3px;
+  gap: 3px;
+  background: var(--ui-surface-sunken);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-sm);
+}
+.opt {
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 3px;
+  cursor: pointer;
+  background: transparent;
+  color: var(--ui-text-muted);
+  font: 700 var(--ui-text-sm) / 1 var(--ui-font-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition:
+    background var(--ui-dur-fast) var(--ui-ease-out),
+    color var(--ui-dur-fast) var(--ui-ease-out);
+}
+.opt:hover {
+  color: var(--ui-text);
+}
+.on {
+  background: var(--ui-surface-raised);
+  color: var(--ui-text);
+  box-shadow:
+    0 1px 0 var(--ui-border-strong),
+    inset 0 0 0 1px var(--ui-border-strong);
+}

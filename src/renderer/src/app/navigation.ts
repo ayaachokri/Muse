@@ -1,22 +1,21 @@
-import { Heart, House, Library, Palette, Settings, type LucideIcon } from 'lucide-react'
-
 export interface NavItem {
   to: string
   label: string
-  icon: LucideIcon
+  /** Printed index on the tab, like a binder divider. */
+  index: string
   end?: boolean
 }
 
 export const MAIN_NAV: { heading: string; items: NavItem[] }[] = [
-  { heading: 'Overview', items: [{ to: '/', label: 'Home', icon: House, end: true }] },
+  { heading: 'Overview', items: [{ to: '/', label: 'Home', index: '01', end: true }] },
   {
     heading: 'Library',
     items: [
-      { to: '/notebooks', label: 'Notebooks', icon: Library },
-      { to: '/favorites', label: 'Favorites', icon: Heart }
+      { to: '/notebooks', label: 'Notebooks', index: '02' },
+      { to: '/favorites', label: 'Favorites', index: '03' }
     ]
   },
-  { heading: 'Create', items: [{ to: '/aesthetics', label: 'Aesthetics', icon: Palette }] }
+  { heading: 'Create', items: [{ to: '/aesthetics', label: 'Aesthetics', index: '04' }] }
 ]
 
-export const SETTINGS_NAV: NavItem = { to: '/settings', label: 'Settings', icon: Settings }
+export const SETTINGS_NAV: NavItem = { to: '/settings', label: 'Settings', index: '05' }

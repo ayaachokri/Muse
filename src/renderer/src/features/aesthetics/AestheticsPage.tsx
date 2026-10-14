@@ -1,29 +1,78 @@
-import { Info } from 'lucide-react'
-import { Card, PageHeader } from '../../design-system'
-import { AestheticCard } from './AestheticCard'
-import { AESTHETICS } from './presets'
-import styles from './AestheticsPage.module.css'
+import { useMemo, useState, type CSSProperties } from 'react'
+import type { TokenMap } from '@shared/model/tokens'
+import { PageHeader } from '../../design-system'
+import { resolveTokens } from '../../themes/resolve'
+import { toCssVars } from '../../themes/toCssVars'
+import { AESTHETICS, PLANNED_AESTHETIC_COUNT } from '../../themes/presets'
+import { MaterialsPanel } from './MaterialsPanel'
+import { MixPanel } from './MixPanel'
+import { Shelf, panelId, tabId } from './Shelf'
+import { Specimen } from './Specimen'
+import styles from './Studio.module.css'
 
 export function AestheticsPage() {
+  const [selectedId, setSelectedId] = useState<string>(AESTHETICS[0]?.id ?? '')
+  // The user's tweaks live OUTSIDE the aesthetic, so switching aesthetics keeps them.
+  const [overrides, setOverrides] = useState<TokenMap>({})
+
+  const index = Math.max(
+    0,
+    AESTHETICS.findIndex((a) => a.id === selectedId)
+  )
+  const aesthetic = AESTHETICS[index]
+  const base = useMemo(() => (aesthetic ? resolveTokens(aesthetic.tokens) : {}), [aesthetic])
+  const tokens = useMemo(
+    () => (aesthetic ? resolveTokens(aesthetic.tokens, overrides) : {}),
+    [aesthetic, overrides]
+  )
+  if (!aesthetic) return null
+
   return (
     <>
       <PageHeader
         eyebrow="Gallery"
-        title="Aesthetics"
-        description="Every page in MUSE can have its own personality. Presets are a starting point — you will always be able to change every detail."
+        title="The shelf"
+        description="Pull a notebook off the shelf to see its world. Then change what you like — presets are only a starting point."
       />
-      <Card tone="tinted" className={styles.notice} role="note">
-        <Info size={20} aria-hidden="true" />
-        <p>
-          <strong>These are visual previews.</strong> They are drawn with CSS to show where each
-          aesthetic is headed. Applying an aesthetic to a note arrives with the editor and theme
-          engine (Phases 4–6).
-        </p>
-      </Card>
-      <div className={styles.grid}>
-        {AESTHETICS.map((a) => (
-          <AestheticCard key={a.id} aesthetic={a} />
-        ))}
+
+      <Shelf
+        items={AESTHETICS}
+        selectedId={aesthetic.id}
+        plannedCount={PLANNED_AESTHETIC_COUNT}
+        onSelect={setSelectedId}
+      />
+
+      <div
+        className={styles.studio}
+        role="tabpanel"
+        id={panelId}
+        aria-labelledby={tabId(aesthetic.id)}
+      >
+        <div className={styles.stage} style={toCssVars(tokens) as CSSProperties}>
+          <div className={styles.paper}>
+            <Specimen aesthetic={aesthetic} tokens={tokens} />
+          </div>
+          <p className={styles.caption}>
+            Specimen · {aesthetic.name} · preview only — applying it to a real note arrives with the
+            editor
+          </p>
+        </div>
+
+        <div className={styles.side}>
+          <MaterialsPanel
+            aesthetic={aesthetic}
+            index={index}
+            planned={PLANNED_AESTHETIC_COUNT}
+            tokens={tokens}
+          />
+          <MixPanel
+            aesthetic={aesthetic}
+            baseTokens={base}
+            tokens={tokens}
+            overrides={overrides}
+            onChange={setOverrides}
+          />
+        </div>
       </div>
     </>
   )

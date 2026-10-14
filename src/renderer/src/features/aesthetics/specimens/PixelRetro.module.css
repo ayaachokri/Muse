@@ -1,0 +1,194 @@
+.root {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+}
+
+.page {
+  position: absolute;
+  inset: 0;
+  padding: 6.5cqw 7cqw;
+  color: var(--muse-color-text);
+  background-color: var(--muse-color-page-bg);
+  font-family: var(--muse-font-body-family);
+  font-size: var(--muse-font-body-size);
+  line-height: 1.25;
+  background-image: repeating-conic-gradient(rgb(255 255 255 / 0.045) 0 25%, transparent 0 50%);
+  background-size: 4cqw 4cqw;
+}
+.page[data-frame='pixel'] {
+  border: 1.3cqw solid var(--muse-color-border);
+  clip-path: polygon(
+    0 2cqw,
+    2cqw 2cqw,
+    2cqw 0,
+    calc(100% - 2cqw) 0,
+    calc(100% - 2cqw) 2cqw,
+    100% 2cqw,
+    100% calc(100% - 2cqw),
+    calc(100% - 2cqw) calc(100% - 2cqw),
+    calc(100% - 2cqw) 100%,
+    2cqw 100%,
+    2cqw calc(100% - 2cqw),
+    0 calc(100% - 2cqw)
+  );
+}
+
+.tag {
+  font-family: var(--muse-font-label-family);
+  font-size: 2.3cqw;
+  letter-spacing: 0.04em;
+  color: var(--muse-color-heading);
+}
+.hud {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.hp,
+.stats {
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+}
+.bar {
+  display: inline-flex;
+  gap: 0.5cqw;
+  padding: 0.6cqw;
+  border: 0.5cqw solid var(--muse-color-text-muted);
+}
+.bar i {
+  width: 2.4cqw;
+  height: 2.6cqw;
+  background: rgb(255 255 255 / 0.1);
+}
+.bar i[data-full='true'] {
+  background: var(--muse-color-accent-2);
+}
+.coin {
+  width: 4.2cqw;
+  height: 4.2cqw;
+}
+
+.title {
+  margin: 5.5cqw 0 0;
+  font-family: var(--muse-font-h1-family);
+  font-size: var(--muse-font-h1-size);
+  font-weight: var(--muse-font-h1-weight);
+  line-height: var(--muse-font-h1-line);
+  color: var(--muse-color-heading);
+  text-shadow: 0.5cqw 0.5cqw 0 rgb(0 0 0 / 0.45);
+}
+.sub {
+  margin: 1.4cqw 0 0;
+  color: var(--muse-color-text-muted);
+}
+.section {
+  margin: 5cqw 0 1.6cqw;
+  font-family: var(--muse-font-label-family);
+  font-size: 2.1cqw;
+  color: var(--muse-color-accent);
+  letter-spacing: 0.12em;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, 12.2cqw);
+  gap: 1.6cqw;
+}
+.slot {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 0.6cqw solid var(--muse-color-border);
+  background: rgb(0 0 0 / 0.3);
+  box-shadow: inset 0.6cqw 0.6cqw 0 rgb(0 0 0 / 0.35);
+}
+.sprite {
+  width: 8cqw;
+  height: 8cqw;
+}
+
+.quests {
+  margin: 4.6cqw 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 1.6cqw;
+}
+.quests li {
+  display: flex;
+  align-items: center;
+  gap: 2.2cqw;
+}
+.quests li[data-done='true'] {
+  color: var(--muse-color-text-muted);
+  text-decoration: line-through;
+}
+.check {
+  width: 3cqw;
+  height: 3cqw;
+  border: 0.5cqw solid var(--muse-color-accent);
+  flex-shrink: 0;
+}
+.quests li[data-done='true'] .check {
+  background: var(--muse-color-accent);
+  box-shadow: inset 0 0 0 0.55cqw var(--muse-color-page-bg);
+}
+
+.sticky {
+  position: absolute;
+  top: 13.5cqw;
+  right: 6.5cqw;
+  padding: 1.8cqw 2.4cqw;
+  transform: rotate(4deg);
+  background: var(--muse-object-sticky-bg);
+  color: var(--muse-object-sticky-text);
+  box-shadow: var(--muse-object-sticky-shadow);
+  font-family: var(--muse-font-label-family);
+  font-size: 2cqw;
+}
+
+.dialog {
+  position: absolute;
+  left: 6.5cqw;
+  right: 6.5cqw;
+  bottom: 6.5cqw;
+  padding: 4.4cqw 4.4cqw 3.6cqw;
+  border: 0.8cqw solid var(--muse-color-heading);
+  background: color-mix(in srgb, var(--muse-color-page-bg) 55%, black);
+  box-shadow: 0.8cqw 0.8cqw 0 rgb(0 0 0 / 0.5);
+}
+.dialog p {
+  margin: 0;
+  font-size: 4.4cqw;
+}
+.dialog mark {
+  background: var(--muse-color-highlight);
+  color: var(--muse-color-highlight-text);
+  padding: 0 0.8cqw;
+}
+.speaker {
+  position: absolute;
+  top: -3.4cqw;
+  left: 3cqw;
+  padding: 0.8cqw 1.8cqw;
+  background: var(--muse-color-heading);
+  color: var(--muse-color-page-bg);
+  font-family: var(--muse-font-label-family);
+  font-size: 2cqw;
+}
+.next {
+  position: absolute;
+  right: 3cqw;
+  bottom: 1.6cqw;
+  font-size: 2.6cqw;
+  color: var(--muse-color-heading);
+  animation: blink 1s steps(2, start) infinite;
+}
+@keyframes blink {
+  to {
+    visibility: hidden;
+  }
+}

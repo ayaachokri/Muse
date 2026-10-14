@@ -4,17 +4,28 @@
   justify-content: space-between;
   gap: var(--ui-space-5);
   margin-bottom: var(--ui-space-6);
+  padding-bottom: var(--ui-space-5);
+  border-bottom: 4px double var(--ui-border-strong);
 }
 .eyebrow {
-  font: 700 var(--ui-text-xs) / 1 var(--ui-font-body);
-  letter-spacing: 0.14em;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: var(--ui-space-3);
+  font: 700 0.6875rem / 1 var(--ui-font-label);
+  letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--ui-accent);
-  margin-bottom: var(--ui-space-3);
+}
+.eyebrow::before {
+  content: '';
+  width: 28px;
+  height: 2px;
+  background: currentColor;
 }
 .title {
   font-size: var(--ui-text-3xl);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   font-variation-settings:
     'SOFT' 100,
     'WONK' 1;
@@ -23,7 +34,7 @@
   margin-top: var(--ui-space-3);
   color: var(--ui-text-muted);
   font-size: var(--ui-text-lg);
-  max-width: 56ch;
+  max-width: 58ch;
   line-height: 1.5;
 }
 .actions {

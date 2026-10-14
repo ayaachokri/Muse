@@ -1,98 +1,95 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { AESTHETICS, getAesthetic } from '../../src/renderer/src/features/aesthetics/presets'
-import { toCssVars, tokenToCssVar } from '../../src/renderer/src/themes/toCssVars'
+import { CATALOG_PATHS } from '../../src/renderer/src/themes/catalog'
+import { contrastRatio } from '../../src/renderer/src/themes/contrast'
+import {
+  AESTHETICS,
+  PLANNED_AESTHETIC_COUNT,
+  getAesthetic
+} from '../../src/renderer/src/themes/presets'
+import { resolveTokens } from '../../src/renderer/src/themes/resolve'
+import { firstFamily } from '../../src/renderer/src/themes/toCssVars'
 
-// WCAG relative luminance / contrast ratio
-function luminance(hex: string): number {
-  const n = parseInt(hex.slice(1), 16)
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
-    const c = v / 255
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+const fontsCss = readFileSync('src/renderer/src/design-system/fonts.css', 'utf8')
+const bundled = new Set(
+  [...fontsCss.matchAll(/font-family:\s*'([^']+)'/g)].map((m) => m[1] as string)
+)
+// Families that resolve to fonts already on Windows / generic stacks
+const SYSTEM = new Set([
+  'Georgia',
+  'system-ui',
+  'ui-monospace',
+  'Consolas',
+  'Segoe UI',
+  'Yu Mincho',
+  'Times New Roman',
+  'Segoe Script'
+])
+
+const each = AESTHETICS.map((a) => [a.name, a] as const)
+
+describe('aesthetic registry', () => {
+  it('has unique ids and sensible counts', () => {
+    expect(new Set(AESTHETICS.map((a) => a.id)).size).toBe(AESTHETICS.length)
+    expect(AESTHETICS.length).toBeLessThanOrEqual(PLANNED_AESTHETIC_COUNT)
+    expect(PLANNED_AESTHETIC_COUNT).toBe(14)
   })
-  return 0.2126 * (r as number) + 0.7152 * (g as number) + 0.0722 * (b as number)
-}
-const contrast = (a: string, b: string) => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-  return ((hi as number) + 0.05) / ((lo as number) + 0.05)
-}
-
-const REQUIRED_TOKENS = [
-  'color.page-bg',
-  'color.text',
-  'color.heading',
-  'color.accent',
-  'color.accent-2',
-  'color.border',
-  'font.h1.family',
-  'font.h1.size',
-  'font.h1.weight',
-  'font.h1.line',
-  'font.body.family',
-  'font.body.size',
-  'page.radius',
-  'page.pattern',
-  'decor.frame',
-  'decor.divider',
-  'decor.bullet',
-  'object.sticky.bg',
-  'object.sticky.text',
-  'object.sticky.shadow'
-]
-
-describe('toCssVars', () => {
-  it('maps token paths to --muse-* custom properties', () => {
-    expect(tokenToCssVar('color.page-bg')).toBe('--muse-color-page-bg')
-    expect(tokenToCssVar('font.h1.family')).toBe('--muse-font-h1-family')
+  it('art-directed aesthetics declare a specimen; drafts do not', () => {
+    for (const a of AESTHETICS) expect(Boolean(a.specimen), a.id).toBe(a.status === 'art-directed')
   })
-  it('flattens a map and skips undefined values', () => {
-    expect(toCssVars({ 'color.text': '#111', 'color.accent': undefined })).toEqual({
-      '--muse-color-text': '#111'
-    })
+  it('the first batch is cosmic, soft minimalism and pixel', () => {
+    expect(
+      AESTHETICS.filter((a) => a.status === 'art-directed')
+        .map((a) => a.id)
+        .sort()
+    ).toEqual(['cosmic-muse', 'pixel-retro', 'soft-minimalism'])
+  })
+  it('getAesthetic finds by id and throws for unknown ids', () => {
+    expect(getAesthetic('pixel-retro').name).toBe('Pixel / Retro Gaming')
+    expect(() => getAesthetic('nope')).toThrow(/Unknown aesthetic/)
   })
 })
 
-describe('aesthetic previews', () => {
-  it('has the six requested aesthetics with unique ids', () => {
-    expect(AESTHETICS).toHaveLength(6)
-    expect(new Set(AESTHETICS.map((a) => a.id)).size).toBe(6)
+describe.each(each)('%s', (_name, a) => {
+  const t = resolveTokens(a.tokens)
+
+  it('only sets tokens that exist in the catalog (no typos)', () => {
+    for (const path of Object.keys(a.tokens)) expect(CATALOG_PATHS.has(path), path).toBe(true)
   })
-
-  it.each(AESTHETICS.map((a) => [a.name, a] as const))(
-    '%s defines every required token',
-    (_n, a) => {
-      for (const path of REQUIRED_TOKENS) expect(a.tokens[path], `${a.id}: ${path}`).toBeTruthy()
+  it('is readable (WCAG contrast)', () => {
+    expect(
+      contrastRatio(t['color.text']!, t['color.page-bg']!),
+      'body text'
+    ).toBeGreaterThanOrEqual(4.5)
+    expect(
+      contrastRatio(t['color.text-muted']!, t['color.page-bg']!),
+      'muted text'
+    ).toBeGreaterThanOrEqual(4.5)
+    expect(
+      contrastRatio(t['color.heading']!, t['color.page-bg']!),
+      'heading'
+    ).toBeGreaterThanOrEqual(3)
+    expect(
+      contrastRatio(t['object.sticky.text']!, t['object.sticky.bg']!),
+      'sticky note'
+    ).toBeGreaterThanOrEqual(4.5)
+    expect(
+      contrastRatio(t['color.highlight-text']!, t['color.highlight']!),
+      'highlight'
+    ).toBeGreaterThanOrEqual(4.5)
+  })
+  it('names only fonts that are bundled (or standard system fonts)', () => {
+    for (const path of ['font.h1.family', 'font.body.family', 'font.label.family']) {
+      const family = firstFamily(t[path]!)
+      expect(bundled.has(family) || SYSTEM.has(family), `${path}: ${family}`).toBe(true)
     }
-  )
-
-  it.each(AESTHETICS.map((a) => [a.name, a] as const))(
-    '%s is readable (WCAG contrast)',
-    (_n, a) => {
-      const t = a.tokens
-      expect(contrast(t['color.text']!, t['color.page-bg']!), 'body text').toBeGreaterThanOrEqual(
-        4.5
-      )
-      expect(
-        contrast(t['color.heading']!, t['color.page-bg']!),
-        'heading (large text)'
-      ).toBeGreaterThanOrEqual(3)
-      expect(
-        contrast(t['object.sticky.text']!, t['object.sticky.bg']!),
-        'sticky note'
-      ).toBeGreaterThanOrEqual(4.5)
-    }
-  )
-
-  it.each(AESTHETICS.map((a) => [a.name, a] as const))(
-    '%s palette comes from its own tokens',
-    (_n, a) => {
-      for (const color of a.palette) {
-        expect(Object.values(a.tokens).map((v) => v?.toLowerCase())).toContain(color.toLowerCase())
-      }
-    }
-  )
-
-  it('getAesthetic finds by id and throws for unknown ids', () => {
-    expect(getAesthetic('pixel-arcade').name).toBe('Pixel Arcade')
-    expect(() => getAesthetic('nope')).toThrow(/Unknown aesthetic/)
+  })
+  it('palette tokens exist and are hex colors', () => {
+    expect(a.paletteTokens.length).toBeGreaterThanOrEqual(4)
+    for (const p of a.paletteTokens) expect(t[p], p).toMatch(/^#[0-9a-f]{6}$/i)
+  })
+  it('has copy for the preview', () => {
+    expect(a.materials.length).toBeGreaterThanOrEqual(3)
+    expect(a.sample.bullets.length).toBeGreaterThanOrEqual(2)
   })
 })

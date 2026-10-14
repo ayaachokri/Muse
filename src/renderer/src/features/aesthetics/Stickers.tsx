@@ -1,4 +1,4 @@
-import type { StickerName } from './presets'
+import type { StickerName } from '../../themes/types'
 
 /** Original, CSS/SVG-drawn stickers. Colors come from the page's --muse-* variables. */
 

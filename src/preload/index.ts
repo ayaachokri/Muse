@@ -13,6 +13,10 @@ const api: MuseApi = {
   },
   db: {
     health: () => ipcRenderer.invoke(Channels.dbHealth)
+  },
+  settings: {
+    get: (key) => ipcRenderer.invoke(Channels.settingsGet, { key }),
+    set: (write) => ipcRenderer.invoke(Channels.settingsSet, write)
   }
 }
 

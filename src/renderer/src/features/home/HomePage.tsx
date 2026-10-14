@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { ButtonLink, Card } from '../../design-system'
 import { MiniPage } from '../aesthetics/MiniPage'
-import { getAesthetic } from '../aesthetics/presets'
+import { getAesthetic } from '../../themes/presets'
 import styles from './HomePage.module.css'
 
 function greeting(date: Date): string {
@@ -70,14 +70,14 @@ export function HomePage() {
         <div className={styles.heroText}>
           <p className={styles.eyebrow}>Aesthetic gallery</p>
           <h2 id="hero-title" className={styles.heroTitle}>
-            Six aesthetics to start from
+            Eight worlds on the shelf
           </h2>
           <p className={styles.heroCopy}>
             Retro pixels, washi paper, soft pastels, candlelit libraries, paint and code — preview
             how each one feels.
           </p>
           <ButtonLink to="/aesthetics" variant="primary">
-            Browse aesthetics <ArrowRight size={16} aria-hidden="true" />
+            Open the shelf <ArrowRight size={16} aria-hidden="true" />
           </ButtonLink>
           <p className={styles.heroNote}>
             <CircleDashed size={14} aria-hidden="true" /> Preview only — applying them comes with
@@ -86,10 +86,10 @@ export function HomePage() {
         </div>
         <div className={styles.fan} aria-hidden="true">
           <div>
-            <MiniPage aesthetic={getAesthetic('pixel-arcade')} />
+            <MiniPage aesthetic={getAesthetic('pixel-retro')} />
           </div>
           <div>
-            <MiniPage aesthetic={getAesthetic('washi-kyoto')} />
+            <MiniPage aesthetic={getAesthetic('japanese-inspired')} />
           </div>
           <div>
             <MiniPage aesthetic={getAesthetic('dark-academia')} />

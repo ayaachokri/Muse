@@ -3,6 +3,7 @@ import { Channels } from '@shared/ipc/channels'
 import type { Channel } from '@shared/ipc/contract'
 import type { Db } from '../db/connection'
 import { getDbHealth } from '../db/health'
+import { getSetting, setSetting } from '../db/settings'
 import { isTrustedSender } from '../security'
 import { dispatch, type Handler } from './dispatch'
 
@@ -33,4 +34,11 @@ export function registerIpc(db: Db): void {
   }))
 
   handle(Channels.dbHealth, () => getDbHealth(db))
+
+  handle(Channels.settingsGet, ({ key }) => ({ key, value: getSetting(db, key) }))
+
+  handle(Channels.settingsSet, (write) => {
+    setSetting(db, write.key, write.value)
+    return { key: write.key, value: write.value }
+  })
 }

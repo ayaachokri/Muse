@@ -114,8 +114,9 @@ try {
     )) === true
   )
   check(
-    'window.muse exposes only {app, db}',
-    JSON.stringify(await page.evaluate('Object.keys(window.muse).sort()')) === '["app","db"]'
+    'window.muse exposes only {app, db, settings}',
+    JSON.stringify(await page.evaluate('Object.keys(window.muse).sort()')) ===
+      '["app","db","settings"]'
   )
   check(
     'ipcRenderer is NOT exposed',
@@ -151,7 +152,7 @@ try {
   // --- navigation: every screen is reachable through the sidebar -----------------------------
   const goTo = async (label) => {
     await page.evaluate(
-      `[...document.querySelectorAll('aside a')].find((a) => a.textContent.trim() === ${JSON.stringify(label)})?.click()`
+      `[...document.querySelectorAll('aside a')].find((a) => a.textContent.trim().endsWith(${JSON.stringify(label)}))?.click()`
     )
     await sleep(500)
     return page.evaluate(`document.querySelector('main h1')?.innerText ?? ''`)
@@ -172,28 +173,125 @@ try {
     (await goTo('Notebooks')) === 'Notebooks' && (await bodyHas('Not implemented yet')) === true
   )
   check('sidebar → Favorites', (await goTo('Favorites')) === 'Favorites')
+  // --- the shelf: 8 spines, art-directed vs draft, and "Mix it" ---------------------------------
+  const clickSpine = (label) =>
+    page.evaluate(
+      `[...document.querySelectorAll('[role=tab]')].find((t) => t.getAttribute('aria-label') === ${JSON.stringify(label)})?.click()`
+    )
+  const panelText = () =>
+    page.evaluate(`document.querySelector('[role=tabpanel]')?.innerText ?? ''`)
+  const stageVar = (name) =>
+    page.evaluate(
+      `getComputedStyle(document.querySelector('[role=tabpanel] > div:first-child')).getPropertyValue(${JSON.stringify(name)}).trim()`
+    )
+  const clickIn = (selector, text) =>
+    page.evaluate(
+      `[...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => e.textContent.includes(${JSON.stringify(text)}) || e.getAttribute('aria-label') === ${JSON.stringify(text)})?.click()`
+    )
+
   check(
-    'sidebar → Aesthetics shows 6 preview cards',
-    (await goTo('Aesthetics')) === 'Aesthetics' &&
-      (await page.evaluate(`document.querySelectorAll('main article').length`)) === 6
+    'sidebar → Aesthetics opens the shelf with 8 spines',
+    (await goTo('Aesthetics')) === 'The shelf' &&
+      (await page.evaluate(`document.querySelectorAll('[role=tab]').length`)) === 8
   )
+  check('shelf honestly says six more are on the way', await bodyHas('6 more on the way'))
   check(
-    'every gallery card is labelled "Preview only"',
+    'Cosmic Muse is pulled out first and is art-directed',
     (await page.evaluate(
-      `[...document.querySelectorAll('main article')].every((a) => a.innerText.toLowerCase().includes('preview only'))`
-    )) === true
+      `document.querySelector('[role=tab][aria-selected=true]')?.getAttribute('aria-label')`
+    )) === 'Cosmic Muse' &&
+      (await panelText()).includes('Notes on the Night Sky') &&
+      (await panelText()).toLowerCase().includes('art-directed')
   )
+  await clickSpine('Pixel / Retro Gaming')
+  await sleep(300)
   check(
-    'sidebar → Settings shows live DB + isolation status',
+    'choosing Pixel shows its own specimen (HUD, inventory, dialogue)',
+    (await panelText()).includes('QUEST LOG') &&
+      (await panelText()).includes('Pixel / Retro Gaming')
+  )
+  await clickSpine('Japanese Inspired')
+  await sleep(300)
+  check(
+    'draft aesthetics are labelled "Draft preview"',
+    (await panelText()).toLowerCase().includes('draft preview')
+  )
+
+  // Mix it: a change re-skins the specimen, survives switching aesthetics, and can be reset
+  await clickSpine('Soft Minimalism')
+  await sleep(300)
+  await clickIn('[role=tabpanel] button[aria-pressed]', 'Press Start 2P')
+  await sleep(300)
+  check(
+    'Mix it: choosing a heading font re-skins the specimen',
+    (await stageVar('--muse-font-h1-family')).includes('Press Start 2P')
+  )
+  await clickSpine('Cosmic Muse')
+  await sleep(300)
+  check(
+    'Mix it: the change is KEPT when switching aesthetics',
+    (await stageVar('--muse-font-h1-family')).includes('Press Start 2P') &&
+      (await bodyHas('1 change applied'))
+  )
+  await clickIn('[role=tabpanel] button', 'Start fresh')
+  await sleep(300)
+  check(
+    'Mix it: "Start fresh" restores the aesthetic',
+    !(await stageVar('--muse-font-h1-family')).includes('Press Start 2P')
+  )
+  await clickIn('[role=tabpanel] button[aria-pressed]', 'Highlight: Mint')
+  await sleep(300)
+  check(
+    'Mix it: a new highlight color gets an automatically readable text color',
+    (await stageVar('--muse-color-highlight')) === '#a8e6cf' &&
+      /^#[0-9a-f]{6}$/i.test(await stageVar('--muse-color-highlight-text'))
+  )
+
+  // --- Settings, theme persistence through the validated settings channel -----------------------
+  check(
+    'sidebar → Settings shows live DB, isolation and appearance',
     (await goTo('Settings')) === 'Settings' &&
       (await bodyHas('OK — schema v1')) &&
-      (await bodyHas('none (sandboxed)'))
+      (await bodyHas('none (sandboxed)')) &&
+      (await bodyHas('App theme'))
   )
   check(
-    'active nav link is marked aria-current',
-    (await page.evaluate(
-      `document.querySelector('aside a[aria-current="page"]')?.textContent.trim()`
-    )) === 'Settings'
+    'active tab is marked aria-current',
+    (
+      await page.evaluate(
+        `document.querySelector('aside a[aria-current="page"]')?.textContent.trim()`
+      )
+    ).endsWith('Settings')
+  )
+  const themeAttr = () => page.evaluate(`document.documentElement.dataset.theme`)
+  check('app starts in the Paper theme', (await themeAttr()) === 'paper')
+  await clickIn('[role=radio]', 'Ink')
+  await sleep(500)
+  check('Settings → Ink applies instantly', (await themeAttr()) === 'ink')
+  const saved = await page.evaluate(`window.muse.settings.get('app.theme')`)
+  check(
+    'the theme choice was saved to the database',
+    saved?.ok === true && saved.data.value === 'ink',
+    JSON.stringify(saved)
+  )
+  const badValue = await page.evaluate(
+    `window.muse.settings.set({ key: 'app.theme', value: 'neon' })`
+  )
+  check(
+    'settings:set rejects an invalid theme value',
+    badValue?.ok === false && badValue.error.code === 'VALIDATION'
+  )
+  const badKey = await page.evaluate(`window.muse.settings.get('app.hack')`)
+  check(
+    'settings:get rejects an unknown key',
+    badKey?.ok === false && badKey.error.code === 'VALIDATION'
+  )
+  await page.evaluate(`document.querySelector('aside button[aria-label^="Switch to"]')?.click()`)
+  await sleep(500)
+  const back = await page.evaluate(`window.muse.settings.get('app.theme')`)
+  check(
+    'sidebar toggle switches back to Paper and saves it',
+    (await themeAttr()) === 'paper' && back?.data?.value === 'paper'
   )
   check('sidebar → Home (logo link)', /what will you create/i.test(await goTo('Home')))
 

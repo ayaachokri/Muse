@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
-import { Button, Badge, Card, PageHeader } from '../../design-system'
+import { Button, Badge, Card, PageHeader, Segmented } from '../../design-system'
+import { useAppTheme } from '../../app/ThemeProvider'
 import { useIpc, type Loaded } from '../../lib/useIpc'
 import styles from './SettingsPage.module.css'
 
@@ -45,19 +46,51 @@ export function SettingsPage() {
   const healthCall = useCallback(() => window.muse.db.health(), [])
   const info = useIpc(infoCall, nonce)
   const health = useIpc(healthCall, nonce)
+  const { theme, setTheme, saveError } = useAppTheme()
 
   return (
     <>
       <PageHeader
         eyebrow="Preferences"
         title="Settings"
-        description="Appearance, fonts and data options will live here. For now, this page shows that the foundation underneath MUSE is healthy."
+        description="Choose how MUSE looks, and check that everything underneath it is healthy."
         actions={
           <Button variant="secondary" onClick={() => setNonce((n) => n + 1)}>
             Re-run checks
           </Button>
         }
       />
+
+      <Card as="section" className={styles.section} aria-labelledby="appearance">
+        <div className={styles.sectionHead}>
+          <h2 id="appearance">Appearance</h2>
+          <Badge tone="success">Saved on this PC</Badge>
+        </div>
+        <div className={styles.row}>
+          <div>
+            <p className={styles.val} style={{ textAlign: 'left' }}>
+              App theme
+            </p>
+            <p className={styles.key}>
+              Paper is light; Ink is dark. This changes MUSE itself, not your pages.
+            </p>
+          </div>
+          <Segmented
+            label="App theme"
+            value={theme}
+            options={[
+              { value: 'paper', label: 'Paper' },
+              { value: 'ink', label: 'Ink' }
+            ]}
+            onChange={setTheme}
+          />
+        </div>
+        {saveError && (
+          <p className={styles.bad} role="alert">
+            {saveError}
+          </p>
+        )}
+      </Card>
 
       <Card as="section" className={styles.section} aria-labelledby="diag-app">
         <div className={styles.sectionHead}>

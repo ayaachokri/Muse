@@ -3,24 +3,23 @@
   align-items: center;
   justify-content: center;
   gap: var(--ui-space-2);
-  font: 600 var(--ui-text-md) / 1 var(--ui-font-body);
-  border: 1px solid transparent;
+  font: 700 var(--ui-text-md) / 1 var(--ui-font-body);
+  letter-spacing: 0.01em;
+  border: 1.5px solid transparent;
   border-radius: var(--ui-radius-sm);
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
   transition:
-    background var(--ui-dur-fast) var(--ui-ease-out),
     transform var(--ui-dur-fast) var(--ui-ease-out),
     box-shadow var(--ui-dur-fast) var(--ui-ease-out),
+    background var(--ui-dur-fast) var(--ui-ease-out),
     border-color var(--ui-dur-fast) var(--ui-ease-out);
-}
-.btn:active {
-  transform: translateY(1px);
 }
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+  transform: none;
 }
 
 .md {
@@ -31,29 +30,42 @@
   font-size: var(--ui-text-sm);
 }
 
+/* letterpress: a hard offset edge that "presses" when clicked */
 .primary {
   background: var(--ui-accent);
   color: var(--ui-accent-contrast);
-  box-shadow: var(--ui-shadow-1);
+  box-shadow: 0 3px 0 var(--ui-accent-strong);
 }
-.primary:hover {
+.primary:hover:not(:disabled) {
   background: var(--ui-accent-hover);
-  box-shadow: var(--ui-shadow-2);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 var(--ui-accent-strong);
+}
+.primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ui-accent-strong);
 }
 
 .secondary {
   background: var(--ui-surface-raised);
   color: var(--ui-text);
   border-color: var(--ui-border-strong);
+  box-shadow: 0 2px 0 var(--ui-border-strong);
 }
-.secondary:hover {
+.secondary:hover:not(:disabled) {
   background: var(--ui-surface-sunken);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 var(--ui-border-strong);
+}
+.secondary:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--ui-border-strong);
 }
 
 .ghost {
   background: transparent;
   color: var(--ui-text);
 }
-.ghost:hover {
+.ghost:hover:not(:disabled) {
   background: var(--ui-surface-sunken);
 }

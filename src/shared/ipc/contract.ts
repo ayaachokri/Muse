@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { Channels } from './channels'
+import { SettingKeySchema, SettingReadSchema, SettingWriteSchema } from '../model/settings'
 
 export const AppInfoSchema = z.object({
   name: z.string(),
@@ -29,7 +30,9 @@ export type DbHealth = z.infer<typeof DbHealthSchema>
  */
 export const contract = {
   [Channels.appInfo]: { req: z.undefined(), res: AppInfoSchema },
-  [Channels.dbHealth]: { req: z.undefined(), res: DbHealthSchema }
+  [Channels.dbHealth]: { req: z.undefined(), res: DbHealthSchema },
+  [Channels.settingsGet]: { req: z.object({ key: SettingKeySchema }), res: SettingReadSchema },
+  [Channels.settingsSet]: { req: SettingWriteSchema, res: SettingReadSchema }
 } as const
 
 export type Channel = keyof typeof contract

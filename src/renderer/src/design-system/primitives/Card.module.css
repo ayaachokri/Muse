@@ -1,11 +1,11 @@
 .card {
   background: var(--ui-surface-raised);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius-md);
-  box-shadow: var(--ui-shadow-1);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-sm);
+  box-shadow: 3px 3px 0 var(--ui-shadow-hard);
 }
 .raised {
-  box-shadow: var(--ui-shadow-2);
+  box-shadow: 5px 5px 0 var(--ui-shadow-hard);
 }
 .tinted {
   background: var(--ui-surface);
