@@ -1,6 +1,7 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import type { TokenMap } from '@shared/model/tokens'
 import { PageHeader } from '../../design-system'
+import { bestTextColor } from '../../themes/contrast'
 import { resolveTokens } from '../../themes/resolve'
 import { toCssVars } from '../../themes/toCssVars'
 import { AESTHETICS, PLANNED_AESTHETIC_COUNT } from '../../themes/presets'
@@ -48,7 +49,19 @@ export function AestheticsPage() {
         id={panelId}
         aria-labelledby={tabId(aesthetic.id)}
       >
-        <div className={styles.stage} style={toCssVars(tokens) as CSSProperties}>
+        <div
+          className={styles.stage}
+          style={
+            {
+              ...toCssVars(tokens),
+              '--stage-ink': bestTextColor(
+                tokens['color.desk-bg'] ?? '#e7e2d8',
+                '#2b2622',
+                '#e8e2d4'
+              )
+            } as CSSProperties
+          }
+        >
           <div className={styles.paper}>
             <Specimen aesthetic={aesthetic} tokens={tokens} />
           </div>

@@ -190,11 +190,11 @@ try {
     )
 
   check(
-    'sidebar → Aesthetics opens the shelf with 8 spines',
+    'sidebar → Aesthetics opens the shelf with 11 spines',
     (await goTo('Aesthetics')) === 'The shelf' &&
-      (await page.evaluate(`document.querySelectorAll('[role=tab]').length`)) === 8
+      (await page.evaluate(`document.querySelectorAll('[role=tab]').length`)) === 11
   )
-  check('shelf honestly says six more are on the way', await bodyHas('6 more on the way'))
+  check('shelf honestly says three more are on the way', await bodyHas('3 more on the way'))
   check(
     'Cosmic Muse is pulled out first and is art-directed',
     (await page.evaluate(
@@ -210,6 +210,21 @@ try {
     (await panelText()).includes('QUEST LOG') &&
       (await panelText()).includes('Pixel / Retro Gaming')
   )
+  for (const [label, needle] of [
+    ['Sweet & Kawaii', 'Dream Journal'],
+    ['Y2K', 'CYBER DIARY'],
+    ['Ocean Inspired', 'Tide Log'],
+    ['Forest Aesthetic', 'Field Notes'],
+    ['Dark Academia / Vintage', 'Notes on Rhetoric']
+  ]) {
+    await clickSpine(label)
+    await sleep(250)
+    const t = await panelText()
+    check(
+      `${label} is art-directed with its own specimen`,
+      t.includes(needle) && t.toLowerCase().includes('art-directed')
+    )
+  }
   await clickSpine('Japanese Inspired')
   await sleep(300)
   check(

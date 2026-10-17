@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { ButtonLink, Card } from '../../design-system'
 import { MiniPage } from '../aesthetics/MiniPage'
-import { getAesthetic } from '../../themes/presets'
+import { AESTHETICS, PLANNED_AESTHETIC_COUNT, getAesthetic } from '../../themes/presets'
 import styles from './HomePage.module.css'
 
 function greeting(date: Date): string {
@@ -70,11 +70,12 @@ export function HomePage() {
         <div className={styles.heroText}>
           <p className={styles.eyebrow}>Aesthetic gallery</p>
           <h2 id="hero-title" className={styles.heroTitle}>
-            Eight worlds on the shelf
+            {AESTHETICS.length} worlds on the shelf
           </h2>
           <p className={styles.heroCopy}>
-            Retro pixels, washi paper, soft pastels, candlelit libraries, paint and code — preview
-            how each one feels.
+            Night skies, scrapbooks, ocean tides, pressed ferns, library cards and more —{' '}
+            {PLANNED_AESTHETIC_COUNT - AESTHETICS.length} more are on the way. Pull one off the
+            shelf and make it yours.
           </p>
           <ButtonLink to="/aesthetics" variant="primary">
             Open the shelf <ArrowRight size={16} aria-hidden="true" />

@@ -159,3 +159,109 @@
   src: url('../../../../node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2')
     format('woff2-variations');
 }
+
+/* Added in Phase 2 batch 2 */
+@font-face {
+  font-family: 'Michroma';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../../../node_modules/@fontsource/michroma/files/michroma-latin-400-normal.woff2')
+    format('woff2');
+}
+@font-face {
+  font-family: 'Young Serif';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../../../node_modules/@fontsource/young-serif/files/young-serif-latin-400-normal.woff2')
+    format('woff2');
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url('../../../../node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2')
+    format('woff2-variations');
+}
+@font-face {
+  font-family: 'Spectral';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../../../node_modules/@fontsource/spectral/files/spectral-latin-400-normal.woff2')
+    format('woff2');
+}
+@font-face {
+  font-family: 'Spectral';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../../../node_modules/@fontsource/spectral/files/spectral-latin-400-italic.woff2')
+    format('woff2');
+}
+@font-face {
+  font-family: 'Spectral';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../../../../node_modules/@fontsource/spectral/files/spectral-latin-600-normal.woff2')
+    format('woff2');
+}
+@font-face {
+  font-family: 'Spectral';
+  font-style: italic;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../../../../node_modules/@fontsource/spectral/files/spectral-latin-600-italic.woff2')
+    format('woff2');
+}
+@font-face {
+  font-family: 'IM Fell English';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../../../node_modules/@fontsource/im-fell-english/files/im-fell-english-latin-400-normal.woff2')
+    format('woff2');
+}
+@font-face {
+  font-family: 'IM Fell English';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../../../node_modules/@fontsource/im-fell-english/files/im-fell-english-latin-400-italic.woff2')
+    format('woff2');
+}
+@font-face {
+  font-family: 'EB Garamond';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../../../node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-400-normal.woff2')
+    format('woff2');
+}
+@font-face {
+  font-family: 'EB Garamond';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../../../node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-400-italic.woff2')
+    format('woff2');
+}
+@font-face {
+  font-family: 'EB Garamond';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../../../../node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-600-normal.woff2')
+    format('woff2');
+}
+@font-face {
+  font-family: 'Special Elite';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../../../node_modules/@fontsource/special-elite/files/special-elite-latin-400-normal.woff2')
+    format('woff2');
+}

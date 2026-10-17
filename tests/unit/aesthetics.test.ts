@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CATALOG_PATHS } from '../../src/renderer/src/themes/catalog'
-import { contrastRatio } from '../../src/renderer/src/themes/contrast'
+import { bestTextColor, contrastRatio } from '../../src/renderer/src/themes/contrast'
 import {
   AESTHETICS,
   PLANNED_AESTHETIC_COUNT,
@@ -37,12 +37,21 @@ describe('aesthetic registry', () => {
   it('art-directed aesthetics declare a specimen; drafts do not', () => {
     for (const a of AESTHETICS) expect(Boolean(a.specimen), a.id).toBe(a.status === 'art-directed')
   })
-  it('the first batch is cosmic, soft minimalism and pixel', () => {
+  it('the art-directed set is batches 1 and 2', () => {
     expect(
       AESTHETICS.filter((a) => a.status === 'art-directed')
         .map((a) => a.id)
         .sort()
-    ).toEqual(['cosmic-muse', 'pixel-retro', 'soft-minimalism'])
+    ).toEqual([
+      'cosmic-muse',
+      'dark-academia',
+      'forest',
+      'ocean',
+      'pixel-retro',
+      'soft-minimalism',
+      'sweet-kawaii',
+      'y2k'
+    ])
   })
   it('getAesthetic finds by id and throws for unknown ids', () => {
     expect(getAesthetic('pixel-retro').name).toBe('Pixel / Retro Gaming')
@@ -77,6 +86,12 @@ describe.each(each)('%s', (_name, a) => {
       contrastRatio(t['color.highlight-text']!, t['color.highlight']!),
       'highlight'
     ).toBeGreaterThanOrEqual(4.5)
+  })
+  it("the stage caption is readable on this aesthetic's desk", () => {
+    const desk = t['color.desk-bg']!
+    expect(contrastRatio(bestTextColor(desk, '#2b2622', '#e8e2d4'), desk)).toBeGreaterThanOrEqual(
+      4.5
+    )
   })
   it('names only fonts that are bundled (or standard system fonts)', () => {
     for (const path of ['font.h1.family', 'font.body.family', 'font.label.family']) {

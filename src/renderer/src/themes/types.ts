@@ -3,7 +3,8 @@ import type { TokenMap } from '@shared/model/tokens'
 export type StickerName = 'pixel-heart' | 'sakura' | 'sparkle' | 'wax-seal' | 'vinyl' | 'prompt'
 
 /** Which bespoke specimen illustration an art-directed aesthetic uses (see features/aesthetics/specimens). */
-export type SpecimenId = 'cosmic' | 'soft-minimal' | 'pixel'
+export type SpecimenId =
+  'cosmic' | 'soft-minimal' | 'pixel' | 'kawaii' | 'y2k' | 'ocean' | 'forest' | 'academia'
 
 /**
  * Preset DATA only: no React, no CSS. Every visual value comes from `tokens`, so a user's overrides

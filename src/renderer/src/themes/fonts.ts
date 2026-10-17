@@ -19,7 +19,11 @@ export const HEADING_FONTS: readonly FontOption[] = [
   { name: 'Shippori Mincho', stack: "'Shippori Mincho', 'Yu Mincho', serif", factor: 0.95 },
   { name: 'Caveat', stack: "'Caveat', 'Segoe Script', cursive", factor: 1.2 },
   { name: 'Press Start 2P', stack: "'Press Start 2P', monospace", factor: 0.55 },
-  { name: 'JetBrains Mono', stack: "'JetBrains Mono', Consolas, monospace", factor: 0.8 }
+  { name: 'JetBrains Mono', stack: "'JetBrains Mono', Consolas, monospace", factor: 0.8 },
+  { name: 'Spectral', stack: "'Spectral', Georgia, serif", factor: 1 },
+  { name: 'Young Serif', stack: "'Young Serif', Georgia, serif", factor: 1 },
+  { name: 'IM Fell English', stack: "'IM Fell English', Georgia, serif", factor: 1.05 },
+  { name: 'Michroma', stack: "'Michroma', 'Segoe UI', sans-serif", factor: 0.6 }
 ]
 
 /** Size factor for whatever font stack a preset uses (1 if it is not in the table). */

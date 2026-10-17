@@ -3,19 +3,25 @@ import { artStudio } from './art-studio'
 import { cosmicMuse } from './cosmic-muse'
 import { csDigitalLab } from './cs-digital-lab'
 import { darkAcademia } from './dark-academia'
+import { forest } from './forest'
 import { japaneseInspired } from './japanese-inspired'
+import { ocean } from './ocean'
 import { pixelRetro } from './pixel-retro'
 import { softMinimalism } from './soft-minimalism'
 import { sweetKawaii } from './sweet-kawaii'
+import { y2k } from './y2k'
 
-/** Shelf order. Adding an aesthetic = create one file in this folder and add it here. */
+/** Shelf order: art-directed first, then drafts. Adding an aesthetic = one file here + one line below. */
 export const AESTHETICS: readonly AestheticPreset[] = [
   cosmicMuse,
   softMinimalism,
   pixelRetro,
-  japaneseInspired,
   sweetKawaii,
+  y2k,
+  ocean,
+  forest,
   darkAcademia,
+  japaneseInspired,
   artStudio,
   csDigitalLab
 ]

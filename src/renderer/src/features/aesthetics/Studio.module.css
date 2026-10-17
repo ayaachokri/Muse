@@ -78,7 +78,7 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   text-align: center;
-  color: color-mix(in srgb, var(--muse-color-text) 70%, var(--muse-color-desk-bg));
+  color: var(--stage-ink);
   mix-blend-mode: normal;
 }
 
