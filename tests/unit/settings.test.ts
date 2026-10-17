@@ -45,6 +45,7 @@ describe('settings IPC validation', () => {
     ['invalid theme value', { key: 'app.theme', value: 'neon' }],
     ['non-string value', { key: 'app.theme', value: { x: 1 } }],
     ['missing value', { key: 'app.theme' }],
+    ['an unexpected extra field', { key: 'app.theme', value: 'ink', admin: true }],
     ['not an object', 'app.theme']
   ])('rejects %s before the handler runs', async (_n, payload) => {
     let ran = false

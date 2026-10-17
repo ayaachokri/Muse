@@ -1,0 +1,192 @@
+.root {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+}
+.page {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: var(--muse-color-text);
+  background-color: var(--muse-color-page-bg);
+  font-family: var(--muse-font-body-family);
+  font-size: var(--muse-font-body-size);
+  line-height: 1.3;
+  border-radius: var(--muse-page-radius);
+}
+
+.page {
+  background-image:
+    radial-gradient(
+      circle at 10% 8%,
+      color-mix(in srgb, var(--muse-color-accent-2) 40%, transparent) 0 18cqw,
+      transparent 19cqw
+    ),
+    radial-gradient(
+      circle at 98% 96%,
+      color-mix(in srgb, var(--muse-color-accent) 30%, transparent) 0 26cqw,
+      transparent 27cqw
+    );
+  box-shadow: 0 0.8cqw 3cqw rgb(45 42 50 / 0.2);
+}
+
+.title {
+  position: absolute;
+  top: 7cqw;
+  left: 8cqw;
+  margin: 0;
+  font-family: var(--muse-font-h1-family);
+  font-size: var(--muse-font-h1-size);
+  font-weight: var(--muse-font-h1-weight);
+  line-height: var(--muse-font-h1-line);
+  color: var(--muse-color-heading);
+}
+
+.frame {
+  position: absolute;
+  top: 22cqw;
+  left: 9cqw;
+  width: 62cqw;
+  height: 46cqw;
+  margin: 0;
+  transform: rotate(-1.5deg);
+  border: 0.6cqw solid var(--muse-color-border);
+  background: #fffaf0;
+  box-shadow: 0.6cqw 0.9cqw 1.6cqw rgb(45 42 50 / 0.3);
+}
+.frame svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mtape {
+  position: absolute;
+  z-index: 2;
+  width: 15cqw;
+  height: 5.4cqw;
+  background: rgb(226 205 160 / 0.9);
+  box-shadow: 0 0.3cqw 0.6cqw rgb(0 0 0 / 0.18);
+  clip-path: polygon(0 10%, 5% 0, 10% 12%, 100% 0, 100% 100%, 8% 92%, 3% 100%, 0 88%);
+}
+.mA {
+  top: -2.8cqw;
+  left: -4cqw;
+  transform: rotate(-35deg);
+}
+.mB {
+  bottom: -2.6cqw;
+  right: -4.6cqw;
+  transform: rotate(-35deg);
+}
+
+.label {
+  position: absolute;
+  top: 57cqw;
+  left: 54cqw;
+  width: 38cqw;
+  padding: 2.4cqw 3cqw 2.8cqw;
+  background: #fffdf8;
+  border: 1px solid var(--muse-color-border);
+  box-shadow: 0.4cqw 0.6cqw 1.2cqw rgb(45 42 50 / 0.22);
+  display: grid;
+  gap: 0.6cqw;
+  transform: rotate(1.5deg);
+}
+.label b {
+  font-family: var(--muse-font-h1-family);
+  font-weight: 400;
+  font-size: 4.3cqw;
+  line-height: 1.1;
+}
+.label span {
+  font-family: var(--muse-font-label-family);
+  font-size: 4.2cqw;
+  line-height: 1;
+  color: var(--muse-color-text-muted);
+}
+.label i {
+  font-style: normal;
+  font-size: 2.2cqw;
+  letter-spacing: 0.2em;
+  color: var(--muse-color-accent);
+}
+
+.divider {
+  position: absolute;
+  top: 80cqw;
+  left: 8cqw;
+  right: 8cqw;
+  height: 3cqw;
+  background: var(--muse-color-accent);
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'><path d='M2 8C20 1 34 13 54 7S88 1 108 8 150 13 170 6 192 6 198 8' fill='none' stroke='black' stroke-width='4' stroke-linecap='round'/></svg>")
+    center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'><path d='M2 8C20 1 34 13 54 7S88 1 108 8 150 13 170 6 192 6 198 8' fill='none' stroke='black' stroke-width='4' stroke-linecap='round'/></svg>")
+    center / 100% 100% no-repeat;
+}
+
+.list {
+  position: absolute;
+  top: 85cqw;
+  left: 9cqw;
+  width: 52cqw;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--muse-font-body-family);
+  font-size: 5.6cqw;
+  line-height: 6.2cqw;
+}
+.list li {
+  display: flex;
+  gap: 2cqw;
+}
+.list li::before {
+  content: var(--muse-decor-bullet);
+  color: var(--muse-color-accent);
+}
+
+.swatches {
+  position: absolute;
+  top: 106cqw;
+  left: 9cqw;
+  display: flex;
+  gap: 2.2cqw;
+}
+.swatches span {
+  display: grid;
+  justify-items: center;
+  gap: 0.6cqw;
+  font-family: var(--muse-font-label-family);
+  font-size: 3.4cqw;
+  line-height: 1;
+  color: var(--muse-color-text-muted);
+}
+.swatches i {
+  width: 8.4cqw;
+  height: 8.4cqw;
+  border-radius: 0.8cqw 1.6cqw 0.8cqw 1.6cqw;
+  box-shadow:
+    inset 0 0 0 0.3cqw rgb(0 0 0 / 0.15),
+    0.3cqw 0.4cqw 0.6cqw rgb(0 0 0 / 0.18);
+}
+
+.sticky {
+  position: absolute;
+  right: 5cqw;
+  bottom: 9cqw;
+  width: 22cqw;
+  padding: 2.4cqw;
+  transform: rotate(3deg);
+  background: var(--muse-object-sticky-bg);
+  color: var(--muse-object-sticky-text);
+  box-shadow: var(--muse-object-sticky-shadow);
+  font-family: var(--muse-font-label-family);
+  font-size: 5.2cqw;
+  line-height: 1;
+}
+.sticky mark {
+  background: transparent;
+  color: var(--muse-color-heading);
+  text-decoration: underline wavy var(--muse-color-accent) 0.4cqw;
+}

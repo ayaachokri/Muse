@@ -12,7 +12,7 @@ export function FavoritesPage() {
       <EmptyState
         art={<HeartArt />}
         title="Nothing here yet"
-        text="Favoriting notes arrives with notes in Phase 3, and favoriting aesthetics with the theme engine in Phase 6."
+        text="Favoriting notes arrives with notes in Phase 3, and favoriting aesthetics once they can be applied (Phase 4)."
         actions={
           <ButtonLink to="/aesthetics" variant="secondary">
             Browse the gallery

@@ -82,9 +82,11 @@ export function Shelf({
             </button>
           )
         })}
-        <div className={styles.endcap}>
-          <span>{plannedCount - items.length} more on the way</span>
-        </div>
+        {plannedCount > items.length && (
+          <div className={styles.endcap}>
+            <span>{plannedCount - items.length} more on the way</span>
+          </div>
+        )}
       </div>
       <div className={styles.plank} aria-hidden="true" />
     </div>

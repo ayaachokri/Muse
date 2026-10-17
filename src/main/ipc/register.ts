@@ -5,6 +5,7 @@ import type { Db } from '../db/connection'
 import { getDbHealth } from '../db/health'
 import { getSetting, setSetting } from '../db/settings'
 import { isTrustedSender } from '../security'
+import { applyTitleBarTheme } from '../window'
 import { dispatch, type Handler } from './dispatch'
 
 function handle<C extends Channel>(channel: C, handler: Handler<C>): void {
@@ -36,6 +37,8 @@ export function registerIpc(db: Db): void {
   handle(Channels.dbHealth, () => getDbHealth(db))
 
   handle(Channels.settingsGet, ({ key }) => ({ key, value: getSetting(db, key) }))
+
+  handle(Channels.windowApplyTheme, ({ theme }) => ({ applied: applyTitleBarTheme(theme) }))
 
   handle(Channels.settingsSet, (write) => {
     setSetting(db, write.key, write.value)

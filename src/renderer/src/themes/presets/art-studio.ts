@@ -4,16 +4,17 @@ export const artStudio: AestheticPreset = {
   id: 'art-studio',
   name: 'Art & Creative Studio',
   spineLabel: 'Art Studio',
-  tagline: 'Loud color, paint blobs and a sketchbook that never sits still.',
+  tagline: 'A sketchbook spread — a taped study, a gallery label and a colour swatch strip.',
   category: 'Art',
-  status: 'draft',
+  status: 'art-directed',
+  specimen: 'art',
   sticker: 'vinyl',
   paletteTokens: ['color.page-bg', 'color.heading', 'color.accent', 'color.accent-2'],
   materials: [
-    'Watercolor blobs',
-    'Display serif + handwriting',
-    'Brush-stroke divider',
-    'Yellow sticky'
+    'Abstract study held by masking tape',
+    'Gallery wall label',
+    'Colour-swatch study strip',
+    'Brush-stroke divider'
   ],
   tokens: {
     'color.desk-bg': '#e8e2d4',

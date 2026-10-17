@@ -4,12 +4,18 @@ export const csDigitalLab: AestheticPreset = {
   id: 'cs-digital-lab',
   name: 'Computer Science / Digital Lab',
   spineLabel: 'Digital Lab',
-  tagline: 'Monospace, graph paper and a code block ready to go.',
+  tagline: 'An editor window — file tabs, line numbers, a diff, an annotation and a terminal.',
   category: 'Tech',
-  status: 'draft',
+  status: 'art-directed',
+  specimen: 'lab',
   sticker: 'prompt',
   paletteTokens: ['color.page-bg', 'color.heading', 'color.accent', 'color.accent-2'],
-  materials: ['Graph-paper grid', 'Monospace type', 'Code block', 'Terminal-prompt sticker'],
+  materials: [
+    'Tabbed editor with line numbers',
+    'Syntax colours and +/- diff lines',
+    'Hand annotation with Big-O note',
+    'Terminal output with a blinking cursor'
+  ],
   tokens: {
     'color.desk-bg': '#010409',
     'color.page-bg': '#0d1117',

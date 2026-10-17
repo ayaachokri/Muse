@@ -23,6 +23,7 @@ export const HEADING_FONTS: readonly FontOption[] = [
   { name: 'Spectral', stack: "'Spectral', Georgia, serif", factor: 1 },
   { name: 'Young Serif', stack: "'Young Serif', Georgia, serif", factor: 1 },
   { name: 'IM Fell English', stack: "'IM Fell English', Georgia, serif", factor: 1.05 },
+  { name: 'Bebas Neue', stack: "'Bebas Neue', Impact, sans-serif", factor: 1.35 },
   { name: 'Michroma', stack: "'Michroma', 'Segoe UI', sans-serif", factor: 0.6 }
 ]
 

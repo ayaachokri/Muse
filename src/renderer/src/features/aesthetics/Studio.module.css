@@ -330,3 +330,13 @@
   font-size: var(--ui-text-sm);
   color: var(--ui-text-muted);
 }
+
+.notice {
+  margin: var(--ui-space-3) 0 0;
+  padding: var(--ui-space-3);
+  border-left: 3px solid var(--ui-warning);
+  background: var(--ui-warning-soft);
+  color: var(--ui-warning);
+  font-size: var(--ui-text-sm);
+  line-height: 1.45;
+}

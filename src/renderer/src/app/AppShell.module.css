@@ -13,3 +13,14 @@
   margin: 0 auto;
   padding: var(--ui-space-7) var(--ui-space-7) var(--ui-space-8);
 }
+
+/* Custom title bar: an invisible strip that drags the window. Native min/max/close are drawn over its right end. */
+.dragStrip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 40px;
+  z-index: 5;
+  -webkit-app-region: drag;
+}

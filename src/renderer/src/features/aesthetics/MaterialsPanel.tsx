@@ -61,6 +61,8 @@ export function MaterialsPanel({
         </span>
       </div>
 
+      {aesthetic.notice && <p className={styles.notice}>{aesthetic.notice}</p>}
+
       <h3 className={styles.sub}>Made of</h3>
       <ul className={styles.made}>
         {aesthetic.materials.map((m) => (

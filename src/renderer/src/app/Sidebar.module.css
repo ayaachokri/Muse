@@ -6,7 +6,7 @@
   flex-direction: column;
   width: var(--ui-sidebar-width);
   flex-shrink: 0;
-  padding: 26px 0 16px 18px;
+  padding: 52px 0 16px 18px;
   color: var(--ui-cover-text);
   background: var(--ui-cloth), var(--ui-cover);
   box-shadow: inset -12px 0 16px -12px rgb(0 0 0 / 0.55);

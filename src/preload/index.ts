@@ -14,6 +14,9 @@ const api: MuseApi = {
   db: {
     health: () => ipcRenderer.invoke(Channels.dbHealth)
   },
+  window: {
+    applyTheme: (theme) => ipcRenderer.invoke(Channels.windowApplyTheme, { theme })
+  },
   settings: {
     get: (key) => ipcRenderer.invoke(Channels.settingsGet, { key }),
     set: (write) => ipcRenderer.invoke(Channels.settingsSet, write)

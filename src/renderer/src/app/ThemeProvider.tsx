@@ -53,6 +53,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, [theme])
 
+  // keep the native window buttons matching the theme (best effort)
+  useEffect(() => {
+    window.muse.window.applyTheme(theme).catch(() => undefined)
+  }, [theme])
+
   useEffect(() => {
     let cancelled = false
     window.muse.settings

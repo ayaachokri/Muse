@@ -114,9 +114,26 @@ try {
     )) === true
   )
   check(
-    'window.muse exposes only {app, db, settings}',
+    'window.muse exposes only {app, db, settings, window}',
     JSON.stringify(await page.evaluate('Object.keys(window.muse).sort()')) ===
-      '["app","db","settings"]'
+      '["app","db","settings","window"]'
+  )
+  check(
+    'custom title bar: the page provides a window-drag strip',
+    (await page.evaluate(
+      `getComputedStyle(document.querySelector('[class*=dragStrip]')).webkitAppRegion`
+    )) === 'drag'
+  )
+  const badTheme = await page.evaluate(`window.muse.window.applyTheme('neon')`)
+  check(
+    'window:applyTheme rejects an invalid theme',
+    badTheme?.ok === false && badTheme.error.code === 'VALIDATION'
+  )
+  const goodTheme = await page.evaluate(`window.muse.window.applyTheme('paper')`)
+  check(
+    'window:applyTheme accepts a valid theme',
+    goodTheme?.ok === true,
+    JSON.stringify(goodTheme)
   )
   check(
     'ipcRenderer is NOT exposed',
@@ -190,11 +207,11 @@ try {
     )
 
   check(
-    'sidebar → Aesthetics opens the shelf with 11 spines',
+    'sidebar → Aesthetics opens the shelf with all 14 spines',
     (await goTo('Aesthetics')) === 'The shelf' &&
-      (await page.evaluate(`document.querySelectorAll('[role=tab]').length`)) === 11
+      (await page.evaluate(`document.querySelectorAll('[role=tab]').length`)) === 14
   )
-  check('shelf honestly says three more are on the way', await bodyHas('3 more on the way'))
+  check('the shelf is complete (no "more on the way" end-cap)', !(await bodyHas('more on the way')))
   check(
     'Cosmic Muse is pulled out first and is art-directed',
     (await page.evaluate(
@@ -215,7 +232,13 @@ try {
     ['Y2K', 'CYBER DIARY'],
     ['Ocean Inspired', 'Tide Log'],
     ['Forest Aesthetic', 'Field Notes'],
-    ['Dark Academia / Vintage', 'Notes on Rhetoric']
+    ['Dark Academia / Vintage', 'Notes on Rhetoric'],
+    ['Japanese Inspired', '春の手帳'],
+    ['Art & Creative Studio', 'Studio Sketchbook'],
+    ['Computer Science / Digital Lab', 'Operating Systems'],
+    ['Music Inspired', 'LATE NIGHT'],
+    ['Chinese Inspired', 'Ink & Mountain'],
+    ['Trainer Quest', 'FIELD JOURNAL']
   ]) {
     await clickSpine(label)
     await sleep(250)
@@ -225,11 +248,11 @@ try {
       t.includes(needle) && t.toLowerCase().includes('art-directed')
     )
   }
-  await clickSpine('Japanese Inspired')
+  await clickSpine('Trainer Quest')
   await sleep(300)
   check(
-    'draft aesthetics are labelled "Draft preview"',
-    (await panelText()).toLowerCase().includes('draft preview')
+    'the fan-inspired aesthetic shows its "not affiliated" notice',
+    (await panelText()).toLowerCase().includes('not affiliated')
   )
 
   // Mix it: a change re-skins the specimen, survives switching aesthetics, and can be reset

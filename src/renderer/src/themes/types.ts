@@ -4,7 +4,20 @@ export type StickerName = 'pixel-heart' | 'sakura' | 'sparkle' | 'wax-seal' | 'v
 
 /** Which bespoke specimen illustration an art-directed aesthetic uses (see features/aesthetics/specimens). */
 export type SpecimenId =
-  'cosmic' | 'soft-minimal' | 'pixel' | 'kawaii' | 'y2k' | 'ocean' | 'forest' | 'academia'
+  | 'cosmic'
+  | 'soft-minimal'
+  | 'pixel'
+  | 'kawaii'
+  | 'y2k'
+  | 'ocean'
+  | 'forest'
+  | 'academia'
+  | 'japanese'
+  | 'art'
+  | 'lab'
+  | 'music'
+  | 'chinese'
+  | 'trainer'
 
 /**
  * Preset DATA only: no React, no CSS. Every visual value comes from `tokens`, so a user's overrides
@@ -23,6 +36,8 @@ export interface AestheticPreset {
   tokens: TokenMap
   /** Token paths shown as swatches; colors are always read from the resolved tokens. */
   paletteTokens: string[]
+  /** Optional note shown in the Materials panel (e.g. fan-made / unaffiliated disclaimers). */
+  notice?: string
   /** Short list of what this aesthetic is made of, shown in the Materials panel. */
   materials: string[]
   /** Content for the generic MiniPage (Home fan + draft aesthetics). */

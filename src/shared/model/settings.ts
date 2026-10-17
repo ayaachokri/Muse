@@ -11,7 +11,7 @@ export type SettingKey = z.infer<typeof SettingKeySchema>
 
 /** Validates both the key and its value shape in one place. */
 export const SettingWriteSchema = z.discriminatedUnion('key', [
-  z.object({ key: z.literal('app.theme'), value: AppThemeSchema })
+  z.strictObject({ key: z.literal('app.theme'), value: AppThemeSchema })
 ])
 export type SettingWrite = z.infer<typeof SettingWriteSchema>
 

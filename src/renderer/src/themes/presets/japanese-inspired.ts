@@ -4,12 +4,18 @@ export const japaneseInspired: AestheticPreset = {
   id: 'japanese-inspired',
   name: 'Japanese Inspired',
   spineLabel: 'Washi & Kyoto',
-  tagline: 'Stationery calm — ruled paper, sakura and a red seal.',
+  tagline: 'Stationery calm — a vertical title, a red seal, washi tape and a manuscript grid.',
   category: 'Japanese',
-  status: 'draft',
+  status: 'art-directed',
+  specimen: 'japanese',
   sticker: 'sakura',
   paletteTokens: ['color.page-bg', 'color.heading', 'color.accent', 'color.accent-2'],
-  materials: ['Ruled washi paper', 'Mincho serif type', 'Sakura sticker', 'Pale paper sticky note'],
+  materials: [
+    'Vertical title column with a hanko seal',
+    'Genkō-yōshi manuscript grid',
+    'Washi tape and a sakura sticker',
+    'Tall paper-strip sticky note'
+  ],
   tokens: {
     'color.desk-bg': '#ddd5c4',
     'color.page-bg': '#f7f3ea',

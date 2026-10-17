@@ -31,27 +31,33 @@ const each = AESTHETICS.map((a) => [a.name, a] as const)
 describe('aesthetic registry', () => {
   it('has unique ids and sensible counts', () => {
     expect(new Set(AESTHETICS.map((a) => a.id)).size).toBe(AESTHETICS.length)
-    expect(AESTHETICS.length).toBeLessThanOrEqual(PLANNED_AESTHETIC_COUNT)
+    expect(AESTHETICS.length).toBe(PLANNED_AESTHETIC_COUNT)
     expect(PLANNED_AESTHETIC_COUNT).toBe(14)
   })
   it('art-directed aesthetics declare a specimen; drafts do not', () => {
     for (const a of AESTHETICS) expect(Boolean(a.specimen), a.id).toBe(a.status === 'art-directed')
   })
-  it('the art-directed set is batches 1 and 2', () => {
-    expect(
-      AESTHETICS.filter((a) => a.status === 'art-directed')
-        .map((a) => a.id)
-        .sort()
-    ).toEqual([
+  it('every one of the 14 planned aesthetics is art-directed', () => {
+    expect(AESTHETICS.every((a) => a.status === 'art-directed')).toBe(true)
+    expect(AESTHETICS.map((a) => a.id).sort()).toEqual([
+      'art-studio',
+      'chinese-inspired',
       'cosmic-muse',
+      'cs-digital-lab',
       'dark-academia',
       'forest',
+      'japanese-inspired',
+      'music-inspired',
       'ocean',
       'pixel-retro',
       'soft-minimalism',
       'sweet-kawaii',
+      'trainer-quest',
       'y2k'
     ])
+  })
+  it('the fan-inspired preset carries an unaffiliated notice', () => {
+    expect(getAesthetic('trainer-quest').notice).toMatch(/not affiliated/i)
   })
   it('getAesthetic finds by id and throws for unknown ids', () => {
     expect(getAesthetic('pixel-retro').name).toBe('Pixel / Retro Gaming')

@@ -1,0 +1,200 @@
+.root {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+}
+.page {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: var(--muse-color-text);
+  background-color: var(--muse-color-page-bg);
+  font-family: var(--muse-font-body-family);
+  font-size: var(--muse-font-body-size);
+  line-height: 1.3;
+  border-radius: var(--muse-page-radius);
+}
+
+.page {
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 calc(6.6cqw - 1px),
+      rgb(38 70 83 / 0.1) calc(6.6cqw - 1px) 6.6cqw
+    ),
+    var(--ui-grain);
+  box-shadow: 0 0.8cqw 3cqw rgb(40 30 15 / 0.2);
+  --cjk: 'Shippori Mincho', 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif CJK JP', serif;
+}
+
+.tape {
+  position: absolute;
+  z-index: 2;
+  height: 6cqw;
+  opacity: 0.88;
+  box-shadow: 0 0.3cqw 0.7cqw rgb(0 0 0 / 0.15);
+}
+.tapeA {
+  top: 5cqw;
+  left: -7cqw;
+  width: 28cqw;
+  transform: rotate(-35deg);
+  background: repeating-linear-gradient(90deg, #f3b8c4 0 1.4cqw, #fbe4e8 1.4cqw 2.8cqw);
+}
+.tapeB {
+  top: 35cqw;
+  left: 20cqw;
+  width: 22cqw;
+  transform: rotate(-3deg);
+  background:
+    radial-gradient(circle at 50% 50%, #fff7d6 0.5cqw, transparent 0.7cqw) 0 0 / 3cqw 3cqw,
+    #e7c76a;
+}
+
+.kicker {
+  position: absolute;
+  top: 12cqw;
+  left: 11cqw;
+  margin: 0;
+  font-family: var(--muse-font-label-family);
+  font-size: 2.6cqw;
+  letter-spacing: 0.24em;
+  color: var(--muse-color-text-muted);
+}
+.lede {
+  position: absolute;
+  top: 19cqw;
+  left: 11cqw;
+  width: 46cqw;
+  margin: 0;
+  font-size: var(--muse-font-body-size);
+  line-height: 1.5;
+  font-size: 4.5cqw;
+}
+.lede mark {
+  background: linear-gradient(transparent 55%, var(--muse-color-highlight) 55%);
+  color: var(--muse-color-highlight-text);
+  padding: 0;
+}
+
+/* genkō-yōshi manuscript paper */
+.grid {
+  position: absolute;
+  top: 40cqw;
+  left: 11cqw;
+  display: grid;
+  grid-template-columns: repeat(3, 13cqw);
+  border-top: 0.35cqw solid var(--muse-color-accent);
+  border-left: 0.35cqw solid var(--muse-color-accent);
+  background: rgb(255 255 255 / 0.5);
+}
+.cell {
+  display: grid;
+  place-items: center;
+  width: 13cqw;
+  height: 13cqw;
+  border-right: 0.35cqw solid var(--muse-color-accent);
+  border-bottom: 0.35cqw solid var(--muse-color-accent);
+  background:
+    linear-gradient(
+      90deg,
+      transparent calc(50% - 0.5px),
+      rgb(200 55 45 / 0.28) calc(50% - 0.5px) calc(50% + 0.5px),
+      transparent calc(50% + 0.5px)
+    ),
+    linear-gradient(
+      transparent calc(50% - 0.5px),
+      rgb(200 55 45 / 0.28) calc(50% - 0.5px) calc(50% + 0.5px),
+      transparent calc(50% + 0.5px)
+    );
+  font-family: var(--cjk);
+  font-size: 7.6cqw;
+  color: var(--muse-color-heading);
+}
+
+.list {
+  position: absolute;
+  top: 74cqw;
+  left: 11cqw;
+  width: 52cqw;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2cqw;
+  font-size: 4.5cqw;
+}
+.list li {
+  display: flex;
+  align-items: baseline;
+  gap: 2.4cqw;
+}
+.list li::before {
+  content: var(--muse-decor-bullet);
+  color: var(--muse-color-accent);
+  font-size: 0.85em;
+}
+.ja {
+  margin-left: auto;
+  font-family: var(--cjk);
+  font-size: 4.6cqw;
+  color: var(--muse-color-heading);
+}
+
+.title {
+  position: absolute;
+  top: 9cqw;
+  right: 11cqw;
+  margin: 0;
+  writing-mode: vertical-rl;
+  font-family: var(--cjk);
+  font-size: 11.5cqw;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.08em;
+  color: var(--muse-color-heading);
+}
+.hanko {
+  position: absolute;
+  top: 61cqw;
+  right: 10.5cqw;
+  display: grid;
+  place-items: center;
+  width: 12.5cqw;
+  height: 12.5cqw;
+  border-radius: 1.2cqw;
+  background: var(--muse-color-accent);
+  color: #fff4ec;
+  font-family: var(--cjk);
+  font-size: 8cqw;
+  transform: rotate(3deg);
+  box-shadow: inset 0 0 0 0.5cqw rgb(255 255 255 / 0.35);
+}
+.sakura {
+  position: absolute;
+  top: 56cqw;
+  left: 52cqw;
+  width: 14cqw;
+  transform: rotate(-12deg);
+  filter: drop-shadow(0 0.5cqw 0.5cqw rgb(0 0 0 / 0.2));
+}
+
+.tanzaku {
+  position: absolute;
+  right: 12cqw;
+  bottom: 8cqw;
+  width: 11cqw;
+  height: 34cqw;
+  padding: 3cqw 0;
+  writing-mode: vertical-rl;
+  text-align: center;
+  transform: rotate(3deg);
+  background: var(--muse-object-sticky-bg);
+  color: var(--muse-object-sticky-text);
+  box-shadow: var(--muse-object-sticky-shadow);
+  border-top: 1.2cqw solid var(--muse-color-accent-2);
+  font-family: var(--cjk);
+  font-size: 4.4cqw;
+  letter-spacing: 0.2em;
+}
