@@ -1,22 +1,29 @@
-import { Navigate, Route, Routes } from 'react-router'
+import { createHashRouter, Navigate, RouterProvider } from 'react-router'
 import { AestheticsPage } from '../features/aesthetics/AestheticsPage'
+import { EditorPage } from '../features/editor/EditorPage'
 import { FavoritesPage } from '../features/favorites/FavoritesPage'
 import { HomePage } from '../features/home/HomePage'
 import { NotebooksPage } from '../features/notebooks/NotebooksPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
 import { AppShell } from './AppShell'
 
+// A "data router" (rather than <HashRouter>) is what lets the editor pause a navigation
+// to save an open page first (useBlocker). The routes themselves are unchanged.
+const router = createHashRouter([
+  {
+    element: <AppShell />,
+    children: [
+      { index: true, element: <HomePage /> },
+      { path: 'notebooks', element: <NotebooksPage /> },
+      { path: 'notebooks/:noteId', element: <EditorPage /> },
+      { path: 'favorites', element: <FavoritesPage /> },
+      { path: 'aesthetics', element: <AestheticsPage /> },
+      { path: 'settings', element: <SettingsPage /> },
+      { path: '*', element: <Navigate to="/" replace /> }
+    ]
+  }
+])
+
 export function App() {
-  return (
-    <Routes>
-      <Route element={<AppShell />}>
-        <Route index element={<HomePage />} />
-        <Route path="notebooks" element={<NotebooksPage />} />
-        <Route path="favorites" element={<FavoritesPage />} />
-        <Route path="aesthetics" element={<AestheticsPage />} />
-        <Route path="settings" element={<SettingsPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Route>
-    </Routes>
-  )
+  return <RouterProvider router={router} />
 }

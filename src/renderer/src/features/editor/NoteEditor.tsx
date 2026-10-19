@@ -1,0 +1,388 @@
+import { EditorContent, useEditor, useEditorState, type JSONContent } from '@tiptap/react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Selection } from '@tiptap/pm/state'
+import { Link, useBlocker } from 'react-router'
+import { countWords, type NoteDoc } from '@shared/model/noteDoc'
+import type { Note } from '@shared/model/notes'
+import { isAllowedExternalUrl } from '@shared/security'
+import { Button, Dialog } from '../../design-system'
+import { formatWordCount } from '../notebooks/formatNoteDate'
+import { buildExtensions } from './extensions'
+import { BackIcon } from './icons'
+import { LinkBar } from './LinkBar'
+import { SaveTag } from './SaveTag'
+import {
+  initialSession,
+  isDirty,
+  sessionReducer,
+  statusOf,
+  type SessionAction
+} from './sessionReducer'
+import { Toolbar } from './Toolbar'
+import styles from './NoteEditor.module.css'
+
+const BRIDGE_DOWN = { code: 'INTERNAL', message: 'Could not reach MUSE’s storage.' }
+
+/**
+ * One open page: title, rich-text body, explicit saving.
+ *
+ * Saving is always the person's decision (Ctrl+S or the Save key) except when leaving the page,
+ * where MUSE saves first and stays put if that fails. Timed autosave is Phase 6.
+ */
+export function NoteEditor({ note, startFocused }: { note: Note; startFocused: boolean }) {
+  const [session, setSession] = useState(() => initialSession(note.revision, note.updatedAt))
+  // The refs below are the source of truth for save logic: they change the instant something
+  // happens, while React state only catches up on the next render.
+  const sessionRef = useRef(session)
+  const titleRef = useRef(note.title)
+  const inFlight = useRef<Promise<boolean> | null>(null)
+  const [title, setTitle] = useState(note.title)
+  const [link, setLink] = useState<{ href: string; hasLink: boolean } | null>(null)
+  const [leaveFailed, setLeaveFailed] = useState(false)
+  const titleInput = useRef<HTMLInputElement>(null)
+
+  const apply = useCallback((action: SessionAction) => {
+    sessionRef.current = sessionReducer(sessionRef.current, action)
+    setSession(sessionRef.current)
+  }, [])
+
+  const extensions = useMemo(() => buildExtensions(), [])
+  const editor = useEditor({
+    extensions,
+    content: note.content as JSONContent,
+    onUpdate: () => apply({ type: 'edited' }),
+    editorProps: {
+      attributes: {
+        role: 'textbox',
+        'aria-multiline': 'true',
+        'aria-label': 'Page text',
+        spellcheck: 'true'
+      },
+      // Ctrl/Cmd+click opens a link; a plain click just places the caret.
+      handleClick: (_view, _pos, event) => {
+        if (!(event.ctrlKey || event.metaKey)) return false
+        const anchor = (event.target as HTMLElement).closest('a')
+        if (anchor && isAllowedExternalUrl(anchor.href)) {
+          window.open(anchor.href, '_blank', 'noopener,noreferrer')
+          return true
+        }
+        return false
+      }
+    }
+  })
+
+  const live = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      empty: e.isEmpty,
+      words: countWords(e.state.doc.textBetween(0, e.state.doc.content.size, '\n'))
+    })
+  })
+
+  // ───────── saving ─────────
+  const save = useCallback(async (): Promise<boolean> => {
+    for (;;) {
+      const pending = inFlight.current
+      if (!pending) break
+      if (!(await pending)) return false
+    }
+    if (!isDirty(sessionRef.current)) return true
+
+    const run = (async (): Promise<boolean> => {
+      const seq = sessionRef.current.editSeq
+      const sentTitle = titleRef.current
+      apply({ type: 'saveStarted' })
+      let result
+      try {
+        result = await window.muse.notes.save({
+          id: note.id,
+          expectedRevision: sessionRef.current.revision,
+          title: sentTitle,
+          content: editor.getJSON() as unknown as NoteDoc
+        })
+      } catch {
+        result = { ok: false as const, error: BRIDGE_DOWN }
+      }
+      if (result.ok) {
+        apply({
+          type: 'saveSucceeded',
+          seq,
+          revision: result.data.revision,
+          savedAt: result.data.updatedAt
+        })
+        // Show the title exactly as stored (trimmed), unless the person kept typing meanwhile.
+        if (titleRef.current === sentTitle && result.data.title !== sentTitle) {
+          titleRef.current = result.data.title
+          setTitle(result.data.title)
+        }
+        return true
+      }
+      apply({ type: 'saveFailed', code: result.error.code, message: result.error.message })
+      return false
+    })()
+
+    inFlight.current = run
+    try {
+      return await run
+    } finally {
+      inFlight.current = null
+    }
+  }, [apply, editor, note.id])
+
+  // ───────── leaving the page ─────────
+  // Going anywhere else (another note, the sidebar, Back) first saves; if that fails we stay.
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      isDirty(sessionRef.current) && currentLocation.pathname !== nextLocation.pathname
+  )
+  const blockerState = blocker.state
+  const proceed = blocker.state === 'blocked' ? blocker.proceed : undefined
+  useEffect(() => {
+    if (blockerState !== 'blocked' || !proceed) return
+    let alive = true
+    void save().then((ok) => {
+      if (!alive) return
+      if (ok) proceed()
+      else setLeaveFailed(true)
+    })
+    return () => {
+      alive = false
+    }
+  }, [blockerState, proceed, save])
+
+  // ───────── links ─────────
+  const openLink = useCallback(() => {
+    const attrs = editor.getAttributes('link') as { href?: string }
+    setLink({ href: attrs.href ?? '', hasLink: editor.isActive('link') })
+  }, [editor])
+
+  const applyLink = (href: string) => {
+    const inLink = editor.isActive('link')
+    if (editor.state.selection.empty && !inLink) {
+      // Nothing selected: write the address itself as the link text (without "mailto:").
+      editor
+        .chain()
+        .focus()
+        .insertContent({
+          type: 'text',
+          text: href.replace(/^mailto:/, ''),
+          marks: [{ type: 'link', attrs: { href } }]
+        })
+        .run()
+    } else {
+      const chain = editor.chain().focus()
+      if (inLink) chain.extendMarkRange('link')
+      chain.setLink({ href }).run()
+    }
+    setLink(null)
+  }
+  const removeLink = () => {
+    editor.chain().focus().extendMarkRange('link').unsetLink().run()
+    setLink(null)
+  }
+  const closeLink = () => {
+    setLink(null)
+    editor.commands.focus()
+  }
+
+  // ───────── keyboard ─────────
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return
+      const key = e.key.toLowerCase()
+      if (key === 's') {
+        e.preventDefault()
+        void save()
+      } else if (key === 'k') {
+        e.preventDefault()
+        openLink()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [save, openLink])
+
+  useEffect(() => {
+    if (startFocused) titleInput.current?.focus()
+  }, [startFocused])
+
+  // ───────── resolving a conflict (rare: two copies of MUSE editing one page) ─────────
+  const keepMine = async () => {
+    const fresh = await window.muse.notes.get({ id: note.id })
+    if (!fresh.ok) {
+      apply({ type: 'saveFailed', code: fresh.error.code, message: fresh.error.message })
+      return
+    }
+    apply({ type: 'revisionAdopted', revision: fresh.data.revision })
+    await save()
+  }
+  const loadSaved = async () => {
+    const fresh = await window.muse.notes.get({ id: note.id })
+    if (!fresh.ok) {
+      apply({ type: 'saveFailed', code: fresh.error.code, message: fresh.error.message })
+      return
+    }
+    editor.commands.setContent(fresh.data.content as JSONContent, { emitUpdate: false })
+    titleRef.current = fresh.data.title
+    setTitle(fresh.data.title)
+    apply({ type: 'reloaded', revision: fresh.data.revision, savedAt: fresh.data.updatedAt })
+  }
+
+  const status = statusOf(session)
+
+  return (
+    <div className={styles.stage}>
+      <nav className={styles.crumbs} aria-label="Page">
+        <Link to="/notebooks" className={styles.back}>
+          <BackIcon /> <span>Notebooks</span>
+        </Link>
+      </nav>
+
+      <div className={styles.tray}>
+        <div className={styles.band} aria-hidden="true" />
+        <Toolbar editor={editor} onOpenLink={openLink} />
+        {link && (
+          <LinkBar
+            initialHref={link.href}
+            hasLink={link.hasLink}
+            onApply={applyLink}
+            onRemove={removeLink}
+            onClose={closeLink}
+          />
+        )}
+      </div>
+
+      <article className={styles.sheet}>
+        <header className={styles.folio}>
+          <p className={styles.words}>{formatWordCount(live.words)}</p>
+          <div className={styles.saveArea}>
+            <SaveTag status={status} savedAt={session.savedAt} />
+            <Button
+              size="sm"
+              variant={status === 'saved' ? 'secondary' : 'primary'}
+              disabled={status === 'saved' || status === 'saving'}
+              onClick={() => void save()}
+              title="Save (Ctrl+S)"
+            >
+              Save
+            </Button>
+          </div>
+        </header>
+
+        <input
+          ref={titleInput}
+          className={styles.title}
+          type="text"
+          value={title}
+          maxLength={300}
+          placeholder="Untitled page"
+          aria-label="Page title"
+          autoComplete="off"
+          onChange={(e) => {
+            titleRef.current = e.target.value
+            setTitle(e.target.value)
+            apply({ type: 'edited' })
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              // Synchronously, so the very next keystroke already lands in the page text.
+              editor.view.dispatch(
+                editor.state.tr.setSelection(Selection.atStart(editor.state.doc))
+              )
+              editor.view.focus()
+            }
+          }}
+        />
+
+        {status === 'conflict' && (
+          <div className={styles.banner} role="alert">
+            <p>
+              This page was changed somewhere else since you opened it. What you typed is still
+              here.
+            </p>
+            <div className={styles.bannerActions}>
+              <Button size="sm" variant="primary" onClick={() => void keepMine()}>
+                Keep my version
+              </Button>
+              <Button size="sm" onClick={() => void loadSaved()}>
+                Load the saved version
+              </Button>
+            </div>
+          </div>
+        )}
+        {status === 'error' && (
+          <div className={styles.banner} role="alert">
+            <p>
+              This page could not be saved ({session.error?.message}). What you typed is still here.
+            </p>
+            <div className={styles.bannerActions}>
+              <Button size="sm" variant="primary" onClick={() => void save()}>
+                Try again
+              </Button>
+            </div>
+          </div>
+        )}
+
+        <div className={styles.body}>
+          <EditorContent editor={editor} />
+          {live.empty && (
+            <p className={styles.hint} aria-hidden="true">
+              Start writing…
+            </p>
+          )}
+        </div>
+      </article>
+
+      <p className={styles.footnote}>
+        Ctrl+S saves · Ctrl+K adds a link · Ctrl+click opens one · Markdown shortcuts work: #, -,
+        1., [ ], ```
+      </p>
+
+      {leaveFailed && blocker.state === 'blocked' && (
+        <Dialog
+          tag="Not saved"
+          title="This page couldn’t be saved"
+          tone="danger"
+          onClose={() => {
+            setLeaveFailed(false)
+            blocker.reset()
+          }}
+          actions={
+            <>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setLeaveFailed(false)
+                  blocker.proceed()
+                }}
+              >
+                Leave without saving
+              </Button>
+              <Button
+                data-autofocus=""
+                onClick={() => {
+                  setLeaveFailed(false)
+                  blocker.reset()
+                }}
+              >
+                Stay on this page
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setLeaveFailed(false)
+                  void save().then((ok) => (ok ? blocker.proceed() : setLeaveFailed(true)))
+                }}
+              >
+                Try again
+              </Button>
+            </>
+          }
+        >
+          {session.error?.message ?? 'Something went wrong.'} Your changes are still on screen.
+        </Dialog>
+      )}
+    </div>
+  )
+}

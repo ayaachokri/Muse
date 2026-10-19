@@ -1,0 +1,69 @@
+.dialog {
+  padding: 0;
+  width: min(36rem, calc(100vw - 3rem));
+  color: var(--ui-text);
+  background: var(--ui-surface-raised) var(--ui-grain);
+  border: 1.5px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-sm);
+  /* the same hard offset edge the letterpress buttons use, scaled up */
+  box-shadow:
+    8px 8px 0 var(--ui-shadow-hard),
+    var(--ui-shadow-3);
+}
+.dialog[open] {
+  animation: settle var(--ui-dur-base) var(--ui-ease-out);
+}
+.dialog::backdrop {
+  background: color-mix(in srgb, #0c0806 48%, transparent);
+}
+
+.sheet {
+  padding: var(--ui-space-6) var(--ui-space-6) var(--ui-space-5);
+}
+.tag {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: var(--ui-space-3);
+  font: 700 0.6875rem / 1 var(--ui-font-label);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ui-accent);
+}
+.tag::before {
+  content: '';
+  width: 22px;
+  height: 2px;
+  background: currentColor;
+}
+.danger .tag {
+  color: var(--ui-danger);
+}
+.title {
+  font-size: var(--ui-text-xl);
+  letter-spacing: -0.01em;
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 1;
+}
+.body {
+  margin-top: var(--ui-space-3);
+  color: var(--ui-text-muted);
+  line-height: 1.55;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ui-space-3);
+  margin-top: var(--ui-space-5);
+  padding-top: var(--ui-space-4);
+  border-top: 3px double var(--ui-border-strong);
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

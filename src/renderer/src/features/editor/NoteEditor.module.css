@@ -1,0 +1,350 @@
+.stage {
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-3);
+  margin-bottom: var(--ui-space-4);
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 0;
+  font: 700 0.6875rem / 1 var(--ui-font-label);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+  text-decoration: none;
+}
+.back:hover {
+  color: var(--ui-accent-strong);
+}
+
+/* The type tray stays in reach while the page scrolls, just below the window's drag strip. */
+.tray {
+  position: sticky;
+  top: 46px;
+  z-index: 3;
+  container-type: scroll-state;
+}
+/* Only while the tray is stuck: a band of desk colour above it, so page text never shows
+   through the gap between the window's top edge and the tray. */
+.band {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+@container scroll-state(stuck: top) {
+  .band {
+    box-shadow: 0 -46px 0 0 var(--ui-bg);
+  }
+}
+
+/* ───────── the sheet ───────── */
+.sheet {
+  /* Phase 4 maps a page's chosen aesthetic onto these; until then the page is plain paper. */
+  --page-text: var(--ui-text);
+  --page-muted: var(--ui-text-muted);
+  --page-heading: var(--ui-text);
+  --page-link: var(--ui-accent);
+  --page-rule: var(--ui-border-strong);
+  --page-code-bg: var(--ui-surface-sunken);
+  --page-font: var(--ui-font-body);
+  --page-heading-font: var(--ui-font-display);
+  --page-size: 1.0625rem;
+  --page-leading: 1.75;
+
+  position: relative;
+  margin-top: var(--ui-space-5);
+  padding: 52px 60px 80px 88px;
+  color: var(--page-text);
+  background: var(--ui-surface-raised) var(--ui-grain);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-xs);
+  box-shadow:
+    7px 7px 0 var(--ui-shadow-hard),
+    var(--ui-shadow-2);
+  transition: box-shadow var(--ui-dur-base) var(--ui-ease-out);
+}
+.sheet:focus-within {
+  box-shadow:
+    9px 9px 0 var(--ui-shadow-hard),
+    var(--ui-shadow-3);
+}
+/* a double margin rule, like ledger paper */
+.sheet::before,
+.sheet::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--ui-accent) 38%, transparent);
+  pointer-events: none;
+}
+.sheet::before {
+  left: 62px;
+}
+.sheet::after {
+  left: 66px;
+}
+
+.folio {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-3);
+  margin-bottom: var(--ui-space-5);
+}
+.words {
+  font: 700 0.6875rem / 1 var(--ui-font-label);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+}
+.saveArea {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-3);
+}
+
+.title {
+  display: block;
+  width: 100%;
+  margin: 0 0 var(--ui-space-5);
+  padding: 0 0 var(--ui-space-3);
+  font: 600 2.25rem / 1.15 var(--page-heading-font);
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 1;
+  letter-spacing: -0.015em;
+  color: var(--page-heading);
+  background: transparent;
+  border: 0;
+  border-bottom: 4px double var(--page-rule);
+  border-radius: 0;
+  outline: none;
+}
+.title::placeholder {
+  color: var(--ui-text-faint);
+}
+.title:focus-visible {
+  outline: none;
+  border-bottom-color: var(--ui-accent);
+}
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-3);
+  margin: 0 0 var(--ui-space-4);
+  padding: var(--ui-space-3) var(--ui-space-4);
+  color: var(--ui-text);
+  background: var(--ui-surface-sunken);
+  border-left: 4px solid var(--ui-danger);
+  border-radius: var(--ui-radius-xs);
+}
+.banner p {
+  flex: 1 1 18rem;
+  font-size: var(--ui-text-md);
+}
+.bannerActions {
+  display: flex;
+  gap: var(--ui-space-2);
+}
+
+/* ───────── page text ───────── */
+.body {
+  position: relative;
+  min-height: 46vh;
+  font: 400 var(--page-size) / var(--page-leading) var(--page-font);
+  color: var(--page-text);
+}
+.hint {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  color: var(--ui-text-faint);
+  pointer-events: none;
+}
+.body :global(.ProseMirror) {
+  min-height: 46vh;
+  outline: none;
+  caret-color: var(--ui-accent);
+  overflow-wrap: anywhere;
+}
+.body :global(.ProseMirror) > :first-child {
+  margin-top: 0;
+}
+
+.body :global(.ProseMirror) p {
+  margin: 0 0 0.85em;
+}
+
+.body :global(.ProseMirror) h1,
+.body :global(.ProseMirror) h2,
+.body :global(.ProseMirror) h3 {
+  margin: 1.5em 0 0.5em;
+  font-family: var(--page-heading-font);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--page-heading);
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 1;
+}
+.body :global(.ProseMirror) h1 {
+  font-size: 1.9em;
+  letter-spacing: -0.015em;
+}
+.body :global(.ProseMirror) h2 {
+  font-size: 1.5em;
+  letter-spacing: -0.01em;
+}
+.body :global(.ProseMirror) h3 {
+  font-size: 1.2em;
+}
+
+.body :global(.ProseMirror) strong {
+  font-weight: 700;
+}
+
+.body :global(.ProseMirror) a {
+  color: var(--page-link);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  cursor: text;
+}
+.body :global(.ProseMirror) a:hover {
+  text-decoration-style: double;
+}
+
+/* lists */
+.body :global(.ProseMirror) ul,
+.body :global(.ProseMirror) ol {
+  margin: 0 0 0.85em;
+  padding-left: 1.6em;
+}
+.body :global(.ProseMirror) li > p {
+  margin-bottom: 0.25em;
+}
+.body :global(.ProseMirror) li::marker {
+  color: var(--page-link);
+}
+.body :global(.ProseMirror) ol li::marker {
+  font-family: var(--ui-font-label);
+  font-size: 0.85em;
+  font-weight: 700;
+}
+.body :global(.ProseMirror) ul ul,
+.body :global(.ProseMirror) ol ol,
+.body :global(.ProseMirror) ul ol,
+.body :global(.ProseMirror) ol ul {
+  margin-bottom: 0.25em;
+}
+
+/* checklists: a square box that is stamped when ticked */
+.body :global(.ProseMirror) ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0.2em;
+}
+.body :global(.ProseMirror) ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65em;
+}
+.body :global(.ProseMirror) ul[data-type='taskList'] li > label {
+  flex: 0 0 auto;
+  margin-top: 0.42em;
+  user-select: none;
+}
+.body :global(.ProseMirror) ul[data-type='taskList'] li > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.body :global(.ProseMirror) ul[data-type='taskList'] input[type='checkbox'] {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  width: 1.05em;
+  height: 1.05em;
+  margin: 0;
+  background: var(--ui-surface);
+  border: 1.5px solid var(--page-rule);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.body :global(.ProseMirror) ul[data-type='taskList'] input[type='checkbox']::after {
+  content: '';
+  width: 0.62em;
+  height: 0.62em;
+  background: var(--ui-accent-contrast);
+  clip-path: polygon(14% 52%, 0 66%, 40% 100%, 100% 20%, 86% 6%, 40% 72%);
+  transform: scale(0);
+  transition: transform var(--ui-dur-fast) var(--ui-ease-out);
+}
+.body :global(.ProseMirror) ul[data-type='taskList'] input[type='checkbox']:checked {
+  background: var(--ui-accent);
+  border-color: var(--ui-accent-strong);
+}
+.body :global(.ProseMirror) ul[data-type='taskList'] input[type='checkbox']:checked::after {
+  transform: scale(1);
+}
+.body :global(.ProseMirror) ul[data-type='taskList'] li[data-checked='true'] > div {
+  color: var(--page-muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.body :global(.ProseMirror) ul[data-type='taskList'] ul[data-type='taskList'] {
+  margin-bottom: 0.25em;
+}
+
+/* code blocks */
+.body :global(.ProseMirror) pre {
+  margin: 0 0 1em;
+  padding: 0.85em 1.1em;
+  overflow-x: auto;
+  font: 400 0.9em / 1.6 var(--ui-font-mono);
+  tab-size: 2;
+  color: var(--page-text);
+  background: var(--page-code-bg);
+  border-left: 3px solid var(--page-link);
+  border-radius: var(--ui-radius-xs);
+}
+.body :global(.ProseMirror) pre code {
+  font: inherit;
+  background: none;
+}
+
+.body :global(.ProseMirror) .ProseMirror-gapcursor::after {
+  border-top-color: var(--ui-accent);
+}
+
+.footnote {
+  margin: var(--ui-space-5) 0 0;
+  text-align: center;
+  font: 400 var(--ui-text-sm) / 1.5 var(--ui-font-label);
+  color: var(--ui-text-muted);
+}
+
+@media (max-width: 1100px) {
+  .sheet {
+    padding: 40px 36px 64px 64px;
+  }
+  .sheet::before {
+    left: 40px;
+  }
+  .sheet::after {
+    left: 44px;
+  }
+}

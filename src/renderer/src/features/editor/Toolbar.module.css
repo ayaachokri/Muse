@@ -1,0 +1,139 @@
+/* The type tray: a typesetter's case with a compartment per group of keys. */
+.tray {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0;
+  padding: 6px;
+  background: var(--ui-surface-sunken) var(--ui-grain);
+  border: 1.5px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-sm);
+  box-shadow: 0 3px 0 var(--ui-border-strong);
+}
+.group {
+  display: flex;
+  gap: 4px;
+  padding: 0 8px;
+}
+.group + .group {
+  border-left: 1.5px solid var(--ui-border-strong);
+}
+.group:first-child {
+  padding-left: 2px;
+}
+.group:last-child {
+  padding-right: 2px;
+}
+
+.key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 8px;
+  color: var(--ui-text);
+  font: 600 var(--ui-text-md) / 1 var(--ui-font-body);
+  background: var(--ui-surface-raised);
+  border: 1.5px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-xs);
+  box-shadow: 0 2px 0 var(--ui-border-strong);
+  cursor: pointer;
+  transition:
+    transform var(--ui-dur-fast) var(--ui-ease-out),
+    box-shadow var(--ui-dur-fast) var(--ui-ease-out),
+    background var(--ui-dur-fast) var(--ui-ease-out);
+}
+.key:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 var(--ui-border-strong);
+}
+.key:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--ui-border-strong);
+}
+.key:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* A pressed key sits low and is inked in the accent, so state never depends on colour alone:
+   it is also lower and carries an inset edge. */
+.key[aria-pressed='true'] {
+  background: var(--ui-accent);
+  color: var(--ui-accent-contrast);
+  border-color: var(--ui-accent-strong);
+  transform: translateY(2px);
+  box-shadow:
+    0 0 0 var(--ui-accent-strong),
+    inset 0 2px 0 var(--ui-accent-strong);
+}
+
+.glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.mono {
+  font-family: var(--ui-font-label);
+  font-weight: 700;
+  font-size: var(--ui-text-sm);
+  letter-spacing: -0.02em;
+}
+.mono sub {
+  font-size: 0.7em;
+  vertical-align: baseline;
+  position: relative;
+  top: 0.28em;
+  margin-left: 1px;
+}
+.bold {
+  font-family: var(--ui-font-display);
+  font-weight: 800;
+  font-size: var(--ui-text-lg);
+}
+.italic {
+  font-family: var(--ui-font-display);
+  font-style: italic;
+  font-weight: 500;
+  font-size: var(--ui-text-lg);
+}
+
+/* ───────── link bar ───────── */
+.linkBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2);
+  margin-top: var(--ui-space-2);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  background: var(--ui-surface-raised);
+  border: 1.5px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-sm);
+  box-shadow: 0 3px 0 var(--ui-border-strong);
+}
+.linkLabel {
+  font: 700 0.6875rem / 1 var(--ui-font-label);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+}
+.linkInput {
+  flex: 1 1 14rem;
+  min-width: 0;
+  padding: 8px 10px;
+  font: 400 var(--ui-text-md) / 1.2 var(--ui-font-body);
+  color: var(--ui-text);
+  background: var(--ui-surface);
+  border: 1.5px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-xs);
+}
+.linkInput[aria-invalid='true'] {
+  border-color: var(--ui-danger);
+}
+.linkError {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--ui-text-sm);
+  color: var(--ui-danger);
+}

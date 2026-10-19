@@ -1,0 +1,96 @@
+.ledger {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 2px solid var(--ui-border-strong);
+}
+.entry {
+  position: relative;
+  border-bottom: 1px solid var(--ui-border-strong);
+}
+/* a rule that inks in from the left when a line is under the pointer */
+.entry::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: -1px;
+  bottom: -1px;
+  width: 4px;
+  background: var(--ui-accent);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform var(--ui-dur-base) var(--ui-ease-out);
+}
+.entry:hover::before,
+.entry:focus-within::before {
+  transform: scaleY(1);
+}
+
+.link {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: var(--ui-space-5);
+  row-gap: 4px;
+  padding: var(--ui-space-4) var(--ui-space-4) var(--ui-space-4) var(--ui-space-5);
+  color: inherit;
+  text-decoration: none;
+  transition: background var(--ui-dur-fast) var(--ui-ease-out);
+}
+.link:hover {
+  background: color-mix(in srgb, var(--ui-surface-sunken) 60%, transparent);
+}
+
+.line {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: var(--ui-space-3);
+  min-width: 0;
+}
+.name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 var(--ui-text-lg) / 1.3 var(--ui-font-display);
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 1;
+}
+.untitled {
+  font-style: italic;
+  font-weight: 400;
+  color: var(--ui-text-muted);
+}
+.leader {
+  flex: 1 1 2rem;
+  min-width: 1rem;
+  align-self: flex-end;
+  margin-bottom: 0.4em;
+  border-bottom: 2px dotted var(--ui-border-strong);
+}
+.date {
+  flex: 0 0 auto;
+  font: 700 var(--ui-text-xs) / 1 var(--ui-font-label);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+}
+
+.excerpt {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--ui-text-muted);
+  font-size: var(--ui-text-md);
+  line-height: 1.5;
+}
+.meta {
+  align-self: end;
+  font: 400 var(--ui-text-xs) / 1 var(--ui-font-label);
+  letter-spacing: 0.06em;
+  color: var(--ui-text-muted);
+}

@@ -6,6 +6,19 @@ import {
   SettingReadSchema,
   SettingWriteSchema
 } from '../model/settings'
+import {
+  NoteCreateRequestSchema,
+  NoteDeleteRequestSchema,
+  NoteDeleteResponseSchema,
+  NoteGetRequestSchema,
+  NoteSaveRequestSchema,
+  NoteSaveResultSchema,
+  NoteSchema,
+  NoteSetFavoriteRequestSchema,
+  NoteSetFavoriteResponseSchema,
+  NotesListRequestSchema,
+  NotesListResponseSchema
+} from '../model/notes'
 
 export const AppInfoSchema = z.object({
   name: z.string(),
@@ -44,6 +57,15 @@ export const contract = {
   [Channels.windowApplyTheme]: {
     req: z.strictObject({ theme: AppThemeSchema }),
     res: z.object({ applied: z.boolean() })
+  },
+  [Channels.notesList]: { req: NotesListRequestSchema, res: NotesListResponseSchema },
+  [Channels.notesGet]: { req: NoteGetRequestSchema, res: NoteSchema },
+  [Channels.notesCreate]: { req: NoteCreateRequestSchema, res: NoteSchema },
+  [Channels.notesSave]: { req: NoteSaveRequestSchema, res: NoteSaveResultSchema },
+  [Channels.notesDelete]: { req: NoteDeleteRequestSchema, res: NoteDeleteResponseSchema },
+  [Channels.notesSetFavorite]: {
+    req: NoteSetFavoriteRequestSchema,
+    res: NoteSetFavoriteResponseSchema
   }
 } as const
 

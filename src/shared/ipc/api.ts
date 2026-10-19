@@ -1,5 +1,18 @@
 import type { AppInfo, DbHealth } from './contract'
 import type { AppTheme, SettingKey, SettingRead, SettingWrite } from '../model/settings'
+import type {
+  Note,
+  NoteCreateRequest,
+  NoteDeleteRequest,
+  NoteDeleteResponse,
+  NoteGetRequest,
+  NoteSaveRequest,
+  NoteSaveResult,
+  NoteSetFavoriteRequest,
+  NoteSetFavoriteResponse,
+  NotesListRequest,
+  NotesListResponse
+} from '../model/notes'
 import type { IpcResult } from './result'
 
 /** The only surface the renderer can use to reach the outside world: `window.muse`. */
@@ -17,5 +30,16 @@ export interface MuseApi {
   settings: {
     get(key: SettingKey): Promise<IpcResult<SettingRead>>
     set(write: SettingWrite): Promise<IpcResult<SettingRead>>
+  }
+  notes: {
+    /** Live notes, most recently edited first. */
+    list(req: NotesListRequest): Promise<IpcResult<NotesListResponse>>
+    get(req: NoteGetRequest): Promise<IpcResult<Note>>
+    create(req: NoteCreateRequest): Promise<IpcResult<Note>>
+    /** Fails with CONFLICT when `expectedRevision` is not the stored revision. */
+    save(req: NoteSaveRequest): Promise<IpcResult<NoteSaveResult>>
+    /** Moves the note out of sight (soft delete). The row stays in the database. */
+    delete(req: NoteDeleteRequest): Promise<IpcResult<NoteDeleteResponse>>
+    setFavorite(req: NoteSetFavoriteRequest): Promise<IpcResult<NoteSetFavoriteResponse>>
   }
 }

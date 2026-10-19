@@ -1,0 +1,56 @@
+.tag {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 10px 6px 20px;
+  font: 700 0.6875rem / 1 var(--ui-font-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border: 1.5px solid currentColor;
+  border-radius: var(--ui-radius-xs);
+}
+/* the punched hole of a label-maker strip */
+.tag::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+.time {
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+.saved {
+  color: var(--ui-success);
+  background: var(--ui-success-soft);
+}
+.dirty {
+  color: var(--ui-warning);
+  background: var(--ui-warning-soft);
+}
+.saving {
+  color: var(--ui-text-muted);
+  background: var(--ui-surface-sunken);
+}
+.error,
+.conflict {
+  color: var(--ui-danger);
+  background: var(--ui-surface-raised);
+}
+.saving::before {
+  animation: blink 900ms ease-in-out infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0.2;
+  }
+}

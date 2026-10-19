@@ -1,6 +1,5 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { HashRouter } from 'react-router'
 import { App } from './app/App'
 import { ThemeProvider, applyCachedTheme } from './app/ThemeProvider'
 import './design-system/fonts.css'
@@ -14,9 +13,7 @@ if (!root) throw new Error('Root element missing')
 createRoot(root).render(
   <StrictMode>
     <ThemeProvider>
-      <HashRouter>
-        <App />
-      </HashRouter>
+      <App />
     </ThemeProvider>
   </StrictMode>
 )

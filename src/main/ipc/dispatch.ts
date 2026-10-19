@@ -1,6 +1,6 @@
 import type { z } from 'zod'
 import { contract, type Channel, type Req, type Res } from '@shared/ipc/contract'
-import { fail, ok, type IpcResult } from '@shared/ipc/result'
+import { fail, IpcException, ok, type IpcResult } from '@shared/ipc/result'
 
 export interface DispatchContext {
   senderUrl: string | undefined
@@ -14,7 +14,8 @@ export type Handler<C extends Channel> = (payload: Req<C>) => Promise<Res<C>> | 
  * The validation pipeline every IPC call goes through (no Electron imports → unit-testable):
  *   1. sender must be our own renderer page        → FORBIDDEN
  *   2. request payload must match its Zod schema   → VALIDATION
- *   3. run the handler; exceptions never leak      → INTERNAL (generic message)
+ *   3. run the handler; an IpcException becomes its own safe error (NOT_FOUND, CONFLICT, …);
+ *      any other exception never leaks              → INTERNAL (generic message)
  *   4. response must match its Zod schema          → INTERNAL
  */
 export async function dispatch<C extends Channel>(
@@ -44,6 +45,7 @@ export async function dispatch<C extends Channel>(
     }
     return ok(checked.data)
   } catch (err) {
+    if (err instanceof IpcException) return fail(err.code, err.message)
     ctx.onError?.(channel, err)
     return fail('INTERNAL', 'Internal error.')
   }

@@ -3,6 +3,7 @@ import { Channels } from '@shared/ipc/channels'
 import type { Channel } from '@shared/ipc/contract'
 import type { Db } from '../db/connection'
 import { getDbHealth } from '../db/health'
+import { createNote, deleteNote, getNote, listNotes, saveNote, setNoteFavorite } from '../db/notes'
 import { getSetting, setSetting } from '../db/settings'
 import { isTrustedSender } from '../security'
 import { applyTitleBarTheme } from '../window'
@@ -44,4 +45,11 @@ export function registerIpc(db: Db): void {
     setSetting(db, write.key, write.value)
     return { key: write.key, value: write.value }
   })
+
+  handle(Channels.notesList, (req) => ({ notes: listNotes(db, req) }))
+  handle(Channels.notesGet, ({ id }) => getNote(db, id))
+  handle(Channels.notesCreate, ({ title }) => createNote(db, title))
+  handle(Channels.notesSave, (req) => saveNote(db, req))
+  handle(Channels.notesDelete, ({ id }) => deleteNote(db, id))
+  handle(Channels.notesSetFavorite, ({ id, value }) => setNoteFavorite(db, id, value))
 }
