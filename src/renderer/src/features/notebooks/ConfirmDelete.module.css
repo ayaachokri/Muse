@@ -1,0 +1,17 @@
+/* The primary letterpress button, inked in the danger colour instead of the accent. */
+.danger.danger {
+  color: var(--ui-accent-contrast);
+  background: var(--ui-danger);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--ui-danger) 62%, #000);
+}
+.danger.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ui-danger) 88%, #000);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--ui-danger) 62%, #000);
+}
+.danger.danger:active:not(:disabled) {
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--ui-danger) 62%, #000);
+}
+.error {
+  margin-top: var(--ui-space-3);
+  color: var(--ui-danger);
+}

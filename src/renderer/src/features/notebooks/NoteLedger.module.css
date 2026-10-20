@@ -6,6 +6,8 @@
 }
 .entry {
   position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
   border-bottom: 1px solid var(--ui-border-strong);
 }
 /* a rule that inks in from the left when a line is under the pointer */
@@ -27,6 +29,7 @@
 }
 
 .link {
+  min-width: 0;
   display: grid;
   grid-template-columns: 1fr auto;
   column-gap: var(--ui-space-5);
@@ -93,4 +96,20 @@
   font: 400 var(--ui-text-xs) / 1 var(--ui-font-label);
   letter-spacing: 0.06em;
   color: var(--ui-text-muted);
+}
+
+/* Per-page actions: the ribbon stays visible on a favorite; everything else appears on hover or focus. */
+.actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--ui-space-3) var(--ui-space-3) 0 0;
+}
+.act {
+  opacity: 0;
+}
+.entry:hover .act,
+.entry:focus-within .act,
+.act[aria-pressed='true'] {
+  opacity: 1;
 }

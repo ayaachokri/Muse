@@ -1,14 +1,15 @@
 import { EditorContent, useEditor, useEditorState, type JSONContent } from '@tiptap/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Selection } from '@tiptap/pm/state'
-import { Link, useBlocker } from 'react-router'
+import { Link, useBlocker, useNavigate } from 'react-router'
 import { countWords, type NoteDoc } from '@shared/model/noteDoc'
 import type { Note } from '@shared/model/notes'
 import { isAllowedExternalUrl } from '@shared/security'
-import { Button, Dialog } from '../../design-system'
+import { Button, Dialog, IconButton } from '../../design-system'
+import { ConfirmDelete } from '../notebooks/ConfirmDelete'
 import { formatWordCount } from '../notebooks/formatNoteDate'
 import { buildExtensions } from './extensions'
-import { BackIcon } from './icons'
+import { BackIcon, RibbonIcon, TearOutIcon } from './icons'
 import { LinkBar } from './LinkBar'
 import { SaveTag } from './SaveTag'
 import {
@@ -19,6 +20,7 @@ import {
   type SessionAction
 } from './sessionReducer'
 import { Toolbar } from './Toolbar'
+import { useWindowCloseGuard } from './useWindowCloseGuard'
 import styles from './NoteEditor.module.css'
 
 const BRIDGE_DOWN = { code: 'INTERNAL', message: 'Could not reach MUSE’s storage.' }
@@ -39,6 +41,10 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
   const [title, setTitle] = useState(note.title)
   const [link, setLink] = useState<{ href: string; hasLink: boolean } | null>(null)
   const [leaveFailed, setLeaveFailed] = useState(false)
+  const [isFavorite, setIsFavorite] = useState(note.isFavorite)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<null | { busy: boolean; error: string | null }>(null)
+  const navigate = useNavigate()
   const titleInput = useRef<HTMLInputElement>(null)
 
   const apply = useCallback((action: SessionAction) => {
@@ -228,6 +234,38 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
     apply({ type: 'reloaded', revision: fresh.data.revision, savedAt: fresh.data.updatedAt })
   }
 
+  // ───────── favorite & delete ─────────
+  const toggleFavorite = async () => {
+    const next = !isFavorite
+    setActionError(null)
+    setIsFavorite(next)
+    const result = await window.muse.notes
+      .setFavorite({ id: note.id, value: next })
+      .catch(() => null)
+    if (!result?.ok) {
+      setIsFavorite(!next)
+      setActionError(result && !result.ok ? result.error.message : BRIDGE_DOWN.message)
+    }
+  }
+
+  const deletePage = async () => {
+    setDeleting({ busy: true, error: null })
+    const result = await window.muse.notes.delete({ id: note.id }).catch(() => null)
+    if (result && (result.ok || result.error.code === 'NOT_FOUND')) {
+      // Nothing is left to save, so leaving must not try (and must not be blocked).
+      apply({ type: 'discarded' })
+      void navigate('/notebooks')
+      return
+    }
+    setDeleting({
+      busy: false,
+      error: result && !result.ok ? result.error.message : BRIDGE_DOWN.message
+    })
+  }
+
+  // ───────── closing the window ─────────
+  const closeGuard = useWindowCloseGuard({ dirty: isDirty(session), save })
+
   const status = statusOf(session)
 
   return (
@@ -236,7 +274,28 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
         <Link to="/notebooks" className={styles.back}>
           <BackIcon /> <span>Notebooks</span>
         </Link>
+        <div className={styles.pageActions}>
+          <IconButton
+            label={isFavorite ? 'Remove this page from favorites' : 'Add this page to favorites'}
+            pressed={isFavorite}
+            onClick={() => void toggleFavorite()}
+          >
+            <RibbonIcon filled={isFavorite} />
+          </IconButton>
+          <IconButton
+            tone="danger"
+            label="Delete this page"
+            onClick={() => setDeleting({ busy: false, error: null })}
+          >
+            <TearOutIcon />
+          </IconButton>
+        </div>
       </nav>
+      {actionError && (
+        <p className={styles.actionError} role="alert">
+          {actionError}
+        </p>
+      )}
 
       <div className={styles.tray}>
         <div className={styles.band} aria-hidden="true" />
@@ -314,7 +373,7 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
         {status === 'error' && (
           <div className={styles.banner} role="alert">
             <p>
-              This page could not be saved ({session.error?.message}). What you typed is still here.
+              This page could not be saved. {session.error?.message} What you typed is still here.
             </p>
             <div className={styles.bannerActions}>
               <Button size="sm" variant="primary" onClick={() => void save()}>
@@ -338,6 +397,51 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
         Ctrl+S saves · Ctrl+K adds a link · Ctrl+click opens one · Markdown shortcuts work: #, -,
         1., [ ], ```
       </p>
+
+      {deleting && (
+        <ConfirmDelete
+          name={title.trim() || 'Untitled page'}
+          busy={deleting.busy}
+          error={deleting.error}
+          onConfirm={() => void deletePage()}
+          onCancel={() => setDeleting(null)}
+        />
+      )}
+
+      {closeGuard.asked && (
+        <Dialog
+          tag="Unsaved changes"
+          title="Close MUSE?"
+          tone={closeGuard.failed ? 'danger' : 'default'}
+          onClose={closeGuard.keepEditing}
+          actions={
+            <>
+              <Button
+                variant="ghost"
+                disabled={closeGuard.busy}
+                onClick={closeGuard.closeWithoutSaving}
+              >
+                Close without saving
+              </Button>
+              <Button disabled={closeGuard.busy} onClick={closeGuard.keepEditing}>
+                Keep editing
+              </Button>
+              <Button
+                variant="primary"
+                data-autofocus=""
+                disabled={closeGuard.busy}
+                onClick={() => void closeGuard.saveAndClose()}
+              >
+                {closeGuard.busy ? 'Saving…' : 'Save and close'}
+              </Button>
+            </>
+          }
+        >
+          {closeGuard.failed
+            ? `The page couldn’t be saved. ${session.error?.message ?? 'Something went wrong.'} MUSE is still open, and your changes are still on screen.`
+            : `“${title.trim() || 'Untitled page'}” has changes that haven’t been saved.`}
+        </Dialog>
+      )}
 
       {leaveFailed && blocker.state === 'blocked' && (
         <Dialog

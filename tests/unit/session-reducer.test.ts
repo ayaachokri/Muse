@@ -90,4 +90,18 @@ describe('save state', () => {
     expect(statusOf(s)).toBe('saved')
     expect(s.revision).toBe(5)
   })
+
+  it('discarding (the page was deleted) leaves nothing to save and clears any error', () => {
+    let s = run(
+      fresh(),
+      { type: 'edited' },
+      { type: 'edited' },
+      { type: 'saveFailed', code: 'NOT_FOUND', message: 'gone' }
+    )
+    s = run(s, { type: 'discarded' })
+    expect(isDirty(s)).toBe(false)
+    expect(statusOf(s)).toBe('saved')
+    expect(s.error).toBeNull()
+    expect(s.saving).toBe(false)
+  })
 })

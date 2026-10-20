@@ -10,6 +10,16 @@
   gap: var(--ui-space-3);
   margin-bottom: var(--ui-space-4);
 }
+.pageActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.actionError {
+  margin: calc(var(--ui-space-2) * -1) 0 var(--ui-space-3);
+  font-size: var(--ui-text-sm);
+  color: var(--ui-danger);
+}
 .back {
   display: inline-flex;
   align-items: center;

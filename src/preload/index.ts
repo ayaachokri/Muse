@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { Channels } from '../shared/ipc/channels'
+import { Channels, Events } from '../shared/ipc/channels'
 import type { MuseApi } from '../shared/ipc/api'
 
 /**
@@ -15,7 +15,17 @@ const api: MuseApi = {
     health: () => ipcRenderer.invoke(Channels.dbHealth)
   },
   window: {
-    applyTheme: (theme) => ipcRenderer.invoke(Channels.windowApplyTheme, { theme })
+    applyTheme: (theme) => ipcRenderer.invoke(Channels.windowApplyTheme, { theme }),
+    setDirty: (req) => ipcRenderer.invoke(Channels.windowSetDirty, req),
+    closeResponse: (req) => ipcRenderer.invoke(Channels.windowCloseResponse, req),
+    onCloseRequested: (listener) => {
+      // The event object is never handed to the page: it can only learn that a close was asked for.
+      const handler = (): void => listener()
+      ipcRenderer.on(Events.windowCloseRequested, handler)
+      return () => {
+        ipcRenderer.removeListener(Events.windowCloseRequested, handler)
+      }
+    }
   },
   settings: {
     get: (key) => ipcRenderer.invoke(Channels.settingsGet, { key }),

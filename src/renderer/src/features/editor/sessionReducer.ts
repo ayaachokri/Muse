@@ -23,6 +23,8 @@ export type SessionAction =
   | { type: 'saveFailed'; code: string; message: string }
   | { type: 'revisionAdopted'; revision: number }
   | { type: 'reloaded'; revision: number; savedAt: number }
+  /** The page is gone (deleted): nothing is left to save. */
+  | { type: 'discarded' }
 
 export type SaveStatus = 'saved' | 'dirty' | 'saving' | 'error' | 'conflict'
 
@@ -57,6 +59,8 @@ export function sessionReducer(s: SessionState, a: SessionAction): SessionState 
       return { ...s, saving: false, error: { code: a.code, message: a.message } }
     case 'revisionAdopted':
       return { ...s, revision: a.revision, error: null }
+    case 'discarded':
+      return { ...s, savedSeq: s.editSeq, saving: false, error: null }
     case 'reloaded':
       // The stored version replaced what was on screen: nothing is pending any more.
       return {

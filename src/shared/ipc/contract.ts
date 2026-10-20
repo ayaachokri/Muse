@@ -19,6 +19,11 @@ import {
   NotesListRequestSchema,
   NotesListResponseSchema
 } from '../model/notes'
+import {
+  WindowAckSchema,
+  WindowCloseResponseRequestSchema,
+  WindowSetDirtyRequestSchema
+} from '../model/windowClose'
 
 export const AppInfoSchema = z.object({
   name: z.string(),
@@ -58,6 +63,8 @@ export const contract = {
     req: z.strictObject({ theme: AppThemeSchema }),
     res: z.object({ applied: z.boolean() })
   },
+  [Channels.windowSetDirty]: { req: WindowSetDirtyRequestSchema, res: WindowAckSchema },
+  [Channels.windowCloseResponse]: { req: WindowCloseResponseRequestSchema, res: WindowAckSchema },
   [Channels.notesList]: { req: NotesListRequestSchema, res: NotesListResponseSchema },
   [Channels.notesGet]: { req: NoteGetRequestSchema, res: NoteSchema },
   [Channels.notesCreate]: { req: NoteCreateRequestSchema, res: NoteSchema },

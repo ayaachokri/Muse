@@ -1,24 +1,36 @@
-import { ButtonLink, EmptyState, PageHeader, Badge } from '../../design-system'
+import { ButtonLink, EmptyState, PageHeader } from '../../design-system'
+import { NoteList } from '../notebooks/NoteList'
+import { useNoteList } from '../notebooks/useNoteList'
 import { HeartArt } from '../notebooks/Art'
 
 export function FavoritesPage() {
+  const list = useNoteList(true)
   return (
     <>
       <PageHeader
         eyebrow="Library"
         title="Favorites"
-        description="Your favorite notes and aesthetics will gather here."
+        description="Pages you have marked with a ribbon gather here. Favorite aesthetics will join them once they can be applied (Phase 4)."
       />
-      <EmptyState
-        art={<HeartArt />}
-        title="Nothing here yet"
-        text="Favoriting notes arrives with notes in Phase 3, and favoriting aesthetics once they can be applied (Phase 4)."
-        actions={
-          <ButtonLink to="/aesthetics" variant="secondary">
-            Browse the gallery
-          </ButtonLink>
+      <NoteList
+        list={list}
+        empty={
+          <EmptyState
+            art={<HeartArt />}
+            title="No ribbons yet"
+            text="Mark a page with its ribbon, in the notebook list or at the top of the page itself, and it will be kept close here."
+            actions={
+              <>
+                <ButtonLink to="/notebooks" variant="primary">
+                  Open notebooks
+                </ButtonLink>
+                <ButtonLink to="/aesthetics" variant="secondary">
+                  Browse the gallery
+                </ButtonLink>
+              </>
+            }
+          />
         }
-        note={<Badge tone="warning">Not implemented yet</Badge>}
       />
     </>
   )

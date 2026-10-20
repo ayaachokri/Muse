@@ -5,6 +5,8 @@ export const Channels = {
   settingsGet: 'settings:get',
   settingsSet: 'settings:set',
   windowApplyTheme: 'window:applyTheme',
+  windowSetDirty: 'window:setDirty',
+  windowCloseResponse: 'window:closeResponse',
   notesList: 'notes:list',
   notesGet: 'notes:get',
   notesCreate: 'notes:create',
@@ -14,3 +16,12 @@ export const Channels = {
 } as const
 
 export type ChannelName = (typeof Channels)[keyof typeof Channels]
+
+/**
+ * Messages the main process pushes to the page (not request/response, so not in the contract).
+ * The page can only listen to these through `window.muse`; it can never send on them.
+ */
+export const Events = {
+  /** The window is being closed while the page has unsaved changes: show the prompt. */
+  windowCloseRequested: 'window:closeRequested'
+} as const

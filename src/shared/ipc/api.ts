@@ -13,6 +13,7 @@ import type {
   NotesListRequest,
   NotesListResponse
 } from '../model/notes'
+import type { WindowCloseResponseRequest, WindowSetDirtyRequest } from '../model/windowClose'
 import type { IpcResult } from './result'
 
 /** The only surface the renderer can use to reach the outside world: `window.muse`. */
@@ -26,6 +27,12 @@ export interface MuseApi {
   window: {
     /** Recolors the native window buttons to match the app theme. */
     applyTheme(theme: AppTheme): Promise<IpcResult<{ applied: boolean }>>
+    /** Tells main whether the open page has unsaved changes (guards closing the window). */
+    setDirty(req: WindowSetDirtyRequest): Promise<IpcResult<{ acknowledged: true }>>
+    /** The page's answer to a close request: it is showing its prompt, or the person chose. */
+    closeResponse(req: WindowCloseResponseRequest): Promise<IpcResult<{ acknowledged: true }>>
+    /** Called when the window is being closed while there are unsaved changes. Returns an unsubscribe function. */
+    onCloseRequested(listener: () => void): () => void
   }
   settings: {
     get(key: SettingKey): Promise<IpcResult<SettingRead>>

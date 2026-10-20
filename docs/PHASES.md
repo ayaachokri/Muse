@@ -21,4 +21,4 @@ Note: the SQLite layer already exists from Phase 1; Phase 6 integrates it fully 
 | ----- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
 | 1     | Notes data layer: document rules, repository, six `notes:*` IPC channels, tests                                | Delivered — not yet tested on your PC |
 | 2     | TipTap editor, type tray, Ctrl+S and saved/unsaved tag, save-before-leaving, Notebooks ledger with New page    | Delivered — not yet tested on your PC |
-| 3     | Delete with confirmation, favorites (ledger, editor, Favorites page), window-close protection, Phase 3 wrap-up | Not started                           |
+| 3     | Delete with confirmation, favorites (ledger, editor, Favorites page), window-close protection, Phase 3 wrap-up | Delivered — not yet tested on your PC |

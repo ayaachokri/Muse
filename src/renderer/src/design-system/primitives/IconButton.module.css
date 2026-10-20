@@ -1,0 +1,38 @@
+.btn {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: var(--ui-text-muted);
+  background: transparent;
+  border: 1.5px solid transparent;
+  border-radius: var(--ui-radius-sm);
+  cursor: pointer;
+  transition:
+    color var(--ui-dur-fast) var(--ui-ease-out),
+    background var(--ui-dur-fast) var(--ui-ease-out),
+    border-color var(--ui-dur-fast) var(--ui-ease-out),
+    transform var(--ui-dur-fast) var(--ui-ease-out),
+    opacity var(--ui-dur-fast) var(--ui-ease-out);
+}
+.btn:hover:not(:disabled) {
+  color: var(--ui-text);
+  background: var(--ui-surface-sunken);
+  border-color: var(--ui-border-strong);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* A toggled-on button is inked in the accent; its drawn mark also changes (filled), so the
+   state never depends on colour alone. */
+.btn[aria-pressed='true'] {
+  color: var(--ui-accent);
+}
+.danger:hover:not(:disabled) {
+  color: var(--ui-danger);
+}
