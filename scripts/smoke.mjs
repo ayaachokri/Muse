@@ -114,9 +114,9 @@ try {
     )) === true
   )
   check(
-    'window.muse exposes only {app, db, settings, window}',
+    'window.muse exposes only {app, db, notes, settings, window}',
     JSON.stringify(await page.evaluate('Object.keys(window.muse).sort()')) ===
-      '["app","db","settings","window"]'
+      '["app","db","notes","settings","window"]'
   )
   check(
     'custom title bar: the page provides a window-drag strip',
@@ -186,10 +186,89 @@ try {
     )
   )
   check(
-    'sidebar → Notebooks',
-    (await goTo('Notebooks')) === 'Notebooks' && (await bodyHas('Not implemented yet')) === true
+    'sidebar → Notebooks (a fresh notebook invites its first page)',
+    (await goTo('Notebooks')) === 'Notebooks' && (await bodyHas('A blank notebook')) === true
   )
-  check('sidebar → Favorites', (await goTo('Favorites')) === 'Favorites')
+  check(
+    'sidebar → Favorites (no ribbons yet)',
+    (await goTo('Favorites')) === 'Favorites' && (await bodyHas('No ribbons yet')) === true
+  )
+
+  // --- Phase 3: notes through validated IPC, and the editor (own scope: names stay local) ------
+  {
+    const doc = (text) => ({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text }] }]
+    })
+    const call = (expr) => page.evaluate(expr)
+    const created = await call(`window.muse.notes.create({ title: 'Smoke page' })`)
+    const noteId = created?.data?.id
+    const saved = await call(
+      `window.muse.notes.save(${JSON.stringify({ id: noteId, expectedRevision: 1, title: 'Smoke page', content: doc('hello smoke') })})`
+    )
+    const listed = await call(`window.muse.notes.list({})`)
+    check(
+      'notes: create → save → list round-trips through validated IPC',
+      created?.ok === true &&
+        saved?.ok === true &&
+        saved.data.revision === 2 &&
+        listed?.data?.notes?.some((n) => n.id === noteId && n.excerpt === 'hello smoke'),
+      saved?.ok ? `revision ${saved.data.revision}` : JSON.stringify(saved)
+    )
+    const stale = await call(
+      `window.muse.notes.save(${JSON.stringify({ id: noteId, expectedRevision: 1, title: 'x', content: doc('stale') })})`
+    )
+    check(
+      'notes: a stale save is refused (CONFLICT), not applied',
+      stale?.error?.code === 'CONFLICT'
+    )
+    const unsupported = await call(
+      `window.muse.notes.save(${JSON.stringify({ id: noteId, expectedRevision: 2, title: 'x', content: { type: 'doc', content: [{ type: 'table' }] } })})`
+    )
+    const badLink = await call(
+      `window.muse.notes.save(${JSON.stringify({ id: noteId, expectedRevision: 2, title: 'x', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x', marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }] }] }] } })})`
+    )
+    check(
+      'notes: unsupported content and javascript: links are rejected',
+      unsupported?.ok === false && badLink?.ok === false
+    )
+    const badId = await call(`window.muse.notes.get({ id: '../../etc/passwd' })`)
+    check('notes: a non-UUID id is rejected by validation', badId?.ok === false)
+
+    check(
+      'sidebar → Notebooks lists the page and opens it in the editor',
+      (await goTo('Notebooks')) === 'Notebooks' &&
+        (await bodyHas('Smoke page')) === true &&
+        (await page.evaluate(`document.querySelector('ol li a')?.click() ?? true`)) !== null &&
+        (await sleep(700), true) &&
+        (await page.evaluate(`document.querySelector('input[aria-label="Page title"]')?.value`)) ===
+          'Smoke page' &&
+        (await page.evaluate(`document.querySelector('.ProseMirror')?.innerText.trim()`)) ===
+          'hello smoke' &&
+        (await page.evaluate(`!!document.querySelector('[role=toolbar]')`)) === true
+    )
+    const fav = await call(
+      `window.muse.notes.setFavorite({ id: ${JSON.stringify(noteId)}, value: true })`
+    )
+    const favs = await call(`window.muse.notes.list({ favoritesOnly: true })`)
+    check(
+      'notes: favorites filter works',
+      fav?.ok === true && favs?.data?.notes?.length === 1 && favs.data.notes[0].id === noteId
+    )
+    const removed = await call(`window.muse.notes.delete({ id: ${JSON.stringify(noteId)} })`)
+    const gone = await call(`window.muse.notes.get({ id: ${JSON.stringify(noteId)} })`)
+    const after = await call(`window.muse.notes.list({})`)
+    check(
+      'notes: delete hides the page everywhere (NOT_FOUND on open, gone from lists)',
+      removed?.ok === true && gone?.error?.code === 'NOT_FOUND' && after?.data?.notes?.length === 0
+    )
+    check(
+      'window:setDirty / window:closeResponse validate their input',
+      (await call(`window.muse.window.setDirty({ dirty: 'yes' })`))?.ok === false &&
+        (await call(`window.muse.window.closeResponse({ decision: 'maybe' })`))?.ok === false &&
+        (await call(`window.muse.window.setDirty({ dirty: false })`))?.ok === true
+    )
+  }
   // --- the shelf: 8 spines, art-directed vs draft, and "Mix it" ---------------------------------
   const clickSpine = (label) =>
     page.evaluate(
