@@ -158,3 +158,72 @@ describe('error mapping', () => {
     expect(r).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } })
   })
 })
+
+describe('appearance (style) validation through the real dispatch pipeline', () => {
+  const run = (raw: unknown) =>
+    dispatch(Channels.notesSave, ctx, raw, (() => {
+      throw new Error('handler must not run for invalid requests')
+    }) as never)
+  const base = { id: ID, expectedRevision: 1, title: 't', content: doc }
+
+  it('accepts a request with a valid style, and one without', async () => {
+    const handler = (req: { id: string; title: string }) => ({
+      id: req.id,
+      revision: 2,
+      updatedAt: 1,
+      title: req.title,
+      excerpt: '',
+      wordCount: 0
+    })
+    const withStyle = await dispatch(
+      Channels.notesSave,
+      ctx,
+      { ...base, style: { themeId: 'cosmic-muse', overrides: { 'color.accent': '#a1b2c3' } } },
+      handler
+    )
+    expect(withStyle.ok).toBe(true)
+    expect((await dispatch(Channels.notesSave, ctx, base, handler)).ok).toBe(true)
+  })
+
+  it('refuses CSS smuggled through colours, lengths, fonts and enums', async () => {
+    const attempts = [
+      { 'color.accent': 'url(https://evil.example/x.png)' },
+      { 'color.accent': '#fff; background: url(x)' },
+      { 'font.h1.size': '8cqw; } body { display: none' },
+      { 'font.body.family': "Fraunces'; } * { x: y" },
+      { 'page.pattern': 'url(x)' },
+      { 'object.sticky.shadow': '0 0 4px #000' },
+      { 'not.a.token': '#fff' }
+    ]
+    for (const overrides of attempts) {
+      const r = await run({ ...base, style: { themeId: 'cosmic-muse', overrides } })
+      expect(r, JSON.stringify(overrides)).toMatchObject({
+        ok: false,
+        error: { code: 'VALIDATION' }
+      })
+    }
+  })
+
+  it('refuses malformed styles and unsafe theme ids', async () => {
+    for (const style of [
+      null,
+      'forest',
+      [],
+      {},
+      { themeId: 'x' },
+      { themeId: '../x', overrides: {} },
+      { themeId: 'forest', overrides: {}, css: 'a{}' }
+    ]) {
+      expect((await run({ ...base, style })).ok, JSON.stringify(style)).toBe(false)
+    }
+  })
+
+  it('tells the person what is wrong, in words', async () => {
+    const r = await run({
+      ...base,
+      style: { themeId: 'forest', overrides: { 'color.accent': 'red' } }
+    })
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.error.message.toLowerCase()).toContain('hex')
+  })
+})

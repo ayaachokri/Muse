@@ -235,6 +235,44 @@ try {
     const badId = await call(`window.muse.notes.get({ id: '../../etc/passwd' })`)
     check('notes: a non-UUID id is rejected by validation', badId?.ok === false)
 
+    // Appearance (Phase 4 · Batch 1): stored apart from content, validated at the boundary
+    const styled = await call(
+      `window.muse.notes.save(${JSON.stringify({ id: noteId, expectedRevision: 2, title: 'Smoke page', content: doc('hello smoke'), style: { themeId: 'cosmic-muse', overrides: { 'color.highlight': '#2e7d32' } } })})`
+    )
+    const reopened = await call(`window.muse.notes.get({ id: ${JSON.stringify(noteId)} })`)
+    const relisted = await call(`window.muse.notes.list({})`)
+    const listedStyled = relisted?.data?.notes?.find((n) => n.id === noteId)
+    check(
+      'notes: appearance round-trips, and the list reports its aesthetic',
+      styled?.ok === true &&
+        reopened?.data?.style?.themeId === 'cosmic-muse' &&
+        reopened.data.style.overrides['color.highlight'] === '#2e7d32' &&
+        reopened.data.content.content?.[0]?.content?.[0]?.text === 'hello smoke' &&
+        listedStyled?.themeId === 'cosmic-muse' &&
+        listedStyled?.tweakCount === 1
+    )
+    const contentOnly = await call(
+      `window.muse.notes.save(${JSON.stringify({ id: noteId, expectedRevision: 3, title: 'Smoke page', content: doc('hello smoke') })})`
+    )
+    const afterContentOnly = await call(`window.muse.notes.get({ id: ${JSON.stringify(noteId)} })`)
+    check(
+      'notes: a save without a style leaves the appearance untouched',
+      contentOnly?.ok === true && afterContentOnly?.data?.style?.themeId === 'cosmic-muse'
+    )
+    const smuggled = await call(
+      `window.muse.notes.save(${JSON.stringify({ id: noteId, expectedRevision: 4, title: 'x', content: doc('x'), style: { themeId: 'cosmic-muse', overrides: { 'color.accent': 'url(https://evil.example/x.png)' } } })})`
+    )
+    const smuggledFont = await call(
+      `window.muse.notes.save(${JSON.stringify({ id: noteId, expectedRevision: 4, title: 'x', content: doc('x'), style: { themeId: 'cosmic-muse', overrides: { 'font.body.family': 'Arial; } body { display:none' } } })})`
+    )
+    check(
+      'notes: CSS smuggled through an appearance override is refused (VALIDATION)',
+      smuggled?.ok === false &&
+        smuggled.error.code === 'VALIDATION' &&
+        smuggledFont?.ok === false &&
+        smuggledFont.error.code === 'VALIDATION'
+    )
+
     check(
       'sidebar → Notebooks lists the page and opens it in the editor',
       (await goTo('Notebooks')) === 'Notebooks' &&

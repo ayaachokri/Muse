@@ -1,16 +1,13 @@
 import { z } from 'zod'
 import { validateNoteDoc, type NoteDoc } from './noteDoc'
+import { NoteStyleInputSchema, NoteStyleOutputSchema } from './noteStyle'
 
 /** Limits from docs/DATA_MODEL.md §11 (enforced in the main process). */
 export const NOTE_TITLE_MAX = 300
 export const NOTE_CONTENT_MAX_BYTES = 10 * 1024 * 1024
 
-/**
- * Starting look of a new note. Phase 3 does not apply aesthetics to notes yet (that is Phase 4);
- * this placeholder only fills the NOT NULL `style_json` column. The theme resolver falls back
- * to a plain page when it does not know an id, so an unknown id never breaks a note.
- */
-export const DEFAULT_NOTE_STYLE = { themeId: 'muse.plain@1', overrides: {} } as const
+/** Starting look of a new note: no aesthetic chosen (MUSE's plain paper). See noteStyle.ts. */
+export { DEFAULT_NOTE_STYLE } from './noteStyle'
 /** Page geometry defaults from docs/DATA_MODEL.md §3. */
 export const DEFAULT_NOTE_LAYOUT = { width: 820, minHeight: 1100, showGrid: false } as const
 
@@ -41,6 +38,9 @@ export const NoteSummarySchema = z.object({
   excerpt: z.string(),
   wordCount: z.number().int().nonnegative(),
   isFavorite: z.boolean(),
+  /** Which aesthetic the page uses ('muse.plain@1' = none) and how many properties were changed. */
+  themeId: z.string(),
+  tweakCount: z.number().int().nonnegative(),
   createdAt: Millis,
   updatedAt: Millis
 })
@@ -48,6 +48,8 @@ export type NoteSummary = z.infer<typeof NoteSummarySchema>
 
 export const NoteSchema = NoteSummarySchema.extend({
   content: NoteDocOutputSchema,
+  /** The page's appearance, kept apart from its content. */
+  style: NoteStyleOutputSchema,
   /** Bumped on every save; the editor sends it back so a stale save is detected, not silently applied. */
   revision: z.number().int().positive()
 })
@@ -70,7 +72,9 @@ export const NoteSaveRequestSchema = z.strictObject({
   id: NoteIdSchema,
   expectedRevision: z.number().int().positive(),
   title: NoteTitleSchema,
-  content: NoteDocInputSchema
+  content: NoteDocInputSchema,
+  /** Left out = appearance unchanged. When present it replaces the stored style. */
+  style: NoteStyleInputSchema.optional()
 })
 export type NoteSaveRequest = z.infer<typeof NoteSaveRequestSchema>
 

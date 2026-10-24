@@ -13,6 +13,7 @@ import {
   type NoteSummary
 } from '@shared/model/notes'
 import { EMPTY_NOTE_DOC, summarizeNoteDoc } from '@shared/model/noteDoc'
+import { MAX_STYLE_BYTES, parseStoredStyle } from '@shared/model/noteStyle'
 
 /**
  * Everything the app does to the `notes` table. Writes that touch several tables run inside one
@@ -28,6 +29,7 @@ interface SummaryRow {
   excerpt: string
   word_count: number
   is_favorite: number
+  style_json: string
   created_at: number
   updated_at: number
 }
@@ -37,17 +39,23 @@ interface NoteRow extends SummaryRow {
   revision: number
 }
 
-const SUMMARY_COLUMNS = 'id, title, excerpt, word_count, is_favorite, created_at, updated_at'
+const SUMMARY_COLUMNS =
+  'id, title, excerpt, word_count, is_favorite, style_json, created_at, updated_at'
 
-const toSummary = (r: SummaryRow): NoteSummary => ({
-  id: r.id,
-  title: r.title,
-  excerpt: r.excerpt,
-  wordCount: r.word_count,
-  isFavorite: r.is_favorite === 1,
-  createdAt: r.created_at,
-  updatedAt: r.updated_at
-})
+const toSummary = (r: SummaryRow): NoteSummary => {
+  const { style } = parseStoredStyle(r.style_json)
+  return {
+    id: r.id,
+    title: r.title,
+    excerpt: r.excerpt,
+    wordCount: r.word_count,
+    isFavorite: r.is_favorite === 1,
+    themeId: style.themeId,
+    tweakCount: Object.keys(style.overrides).length,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at
+  }
+}
 
 const notFound = () => new IpcException('NOT_FOUND', 'That note no longer exists.')
 
@@ -89,7 +97,14 @@ export function getNote(db: Db, id: string): Note {
   } catch {
     throw new Error(`Stored content of note ${id} is not valid JSON`)
   }
-  return { ...toSummary(row), content: content as Note['content'], revision: row.revision }
+  // A damaged style is repaired on the way out, so it can never stop a note from opening.
+  const { style } = parseStoredStyle(row.style_json)
+  return {
+    ...toSummary(row),
+    content: content as Note['content'],
+    style,
+    revision: row.revision
+  }
 }
 
 export function createNote(db: Db, title: string | undefined, now: number = Date.now()): Note {
@@ -125,6 +140,11 @@ export function saveNote(db: Db, req: NoteSaveRequest, now: number = Date.now())
   if (Buffer.byteLength(contentJson, 'utf8') > NOTE_CONTENT_MAX_BYTES) {
     throw new IpcException('VALIDATION', 'This note is too large to save (limit: 10 MB).')
   }
+  // Appearance is saved with the content but stays in its own column. Left out = unchanged.
+  const styleJson = req.style === undefined ? null : JSON.stringify(req.style)
+  if (styleJson !== null && Buffer.byteLength(styleJson, 'utf8') > MAX_STYLE_BYTES) {
+    throw new IpcException('VALIDATION', 'This page’s appearance settings are too large to save.')
+  }
   const title = req.title.trim()
   const { plainText, excerpt, wordCount } = summarizeNoteDoc(req.content)
 
@@ -133,10 +153,21 @@ export function saveNote(db: Db, req: NoteSaveRequest, now: number = Date.now())
       .prepare(
         `UPDATE notes
             SET title = ?, content_json = ?, plain_text = ?, excerpt = ?, word_count = ?,
+                style_json = COALESCE(?, style_json),
                 revision = revision + 1, updated_at = ?
           WHERE id = ? AND deleted_at IS NULL AND revision = ?`
       )
-      .run(title, contentJson, plainText, excerpt, wordCount, now, req.id, req.expectedRevision)
+      .run(
+        title,
+        contentJson,
+        plainText,
+        excerpt,
+        wordCount,
+        styleJson,
+        now,
+        req.id,
+        req.expectedRevision
+      )
 
     if (info.changes === 0) {
       const existing = db.prepare('SELECT deleted_at FROM notes WHERE id = ?').get(req.id) as

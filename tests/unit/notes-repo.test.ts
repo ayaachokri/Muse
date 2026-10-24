@@ -167,7 +167,17 @@ describe('listNotes', () => {
   it('does not include content in summaries', () => {
     createNote(db, 'A')
     expect(Object.keys(listNotes(db)[0] as object).sort()).toEqual(
-      ['createdAt', 'excerpt', 'id', 'isFavorite', 'title', 'updatedAt', 'wordCount'].sort()
+      [
+        'createdAt',
+        'excerpt',
+        'id',
+        'isFavorite',
+        'themeId',
+        'title',
+        'tweakCount',
+        'updatedAt',
+        'wordCount'
+      ].sort()
     )
   })
 
@@ -280,5 +290,137 @@ describe('search index stays in step with notes', () => {
     ) // stale
     expect(fts('alpha')).toEqual([n.id])
     expect(fts('gamma')).toEqual([])
+  })
+})
+
+describe('appearance (style) is stored apart from content', () => {
+  const style = {
+    themeId: 'cosmic-muse',
+    overrides: { 'font.body.family': "'Spectral', Georgia, serif", 'color.highlight': '#2e7d32' }
+  }
+  const raw = (id: string) =>
+    db.prepare('SELECT style_json FROM notes WHERE id = ?').get(id) as { style_json: string }
+
+  it('a new note starts with no aesthetic', () => {
+    const n = createNote(db, 'x')
+    expect(n.style).toEqual({ themeId: 'muse.plain@1', overrides: {} })
+    expect(listNotes(db)[0]).toMatchObject({ themeId: 'muse.plain@1', tweakCount: 0 })
+  })
+
+  it('saving with a style stores it, returns it, and shows it in the list', () => {
+    const n = createNote(db, 'x')
+    saveNote(db, { id: n.id, expectedRevision: 1, title: 'x', content: text('hi'), style })
+    expect(getNote(db, n.id).style).toEqual(style)
+    expect(listNotes(db)[0]).toMatchObject({ themeId: 'cosmic-muse', tweakCount: 2 })
+    expect(JSON.parse(raw(n.id).style_json)).toEqual(style)
+  })
+
+  it('a content-only save leaves the appearance exactly as it was', () => {
+    const n = createNote(db, 'x')
+    saveNote(db, { id: n.id, expectedRevision: 1, title: 'x', content: text('one'), style })
+    saveNote(db, { id: n.id, expectedRevision: 2, title: 'x', content: text('two') })
+    const back = getNote(db, n.id)
+    expect(back.style).toEqual(style)
+    expect(back.content).toEqual(text('two'))
+  })
+
+  it('a style change leaves the content exactly as it was', () => {
+    const n = createNote(db, 'x')
+    saveNote(db, { id: n.id, expectedRevision: 1, title: 'x', content: text('keep me') })
+    const before = getNote(db, n.id).content
+    saveNote(db, { id: n.id, expectedRevision: 2, title: 'x', content: before, style })
+    expect(getNote(db, n.id).content).toEqual(before)
+  })
+
+  it('a new style replaces the old one completely (resetting a property removes its key)', () => {
+    const n = createNote(db, 'x')
+    saveNote(db, { id: n.id, expectedRevision: 1, title: 'x', content: text('a'), style })
+    const reset = { themeId: 'cosmic-muse', overrides: { 'color.highlight': '#2e7d32' } }
+    saveNote(db, { id: n.id, expectedRevision: 2, title: 'x', content: text('a'), style: reset })
+    expect(getNote(db, n.id).style).toEqual(reset)
+    saveNote(db, {
+      id: n.id,
+      expectedRevision: 3,
+      title: 'x',
+      content: text('a'),
+      style: { themeId: 'muse.plain@1', overrides: {} }
+    })
+    expect(getNote(db, n.id).style).toEqual({ themeId: 'muse.plain@1', overrides: {} })
+  })
+
+  it('different notes keep different appearances', () => {
+    const a = createNote(db, 'a')
+    const b = createNote(db, 'b')
+    saveNote(db, {
+      id: a.id,
+      expectedRevision: 1,
+      title: 'a',
+      content: text('a'),
+      style: { themeId: 'forest', overrides: {} }
+    })
+    saveNote(db, {
+      id: b.id,
+      expectedRevision: 1,
+      title: 'b',
+      content: text('b'),
+      style: { themeId: 'ocean', overrides: {} }
+    })
+    expect(getNote(db, a.id).style.themeId).toBe('forest')
+    expect(getNote(db, b.id).style.themeId).toBe('ocean')
+  })
+
+  it('a refused (stale) save changes neither content nor appearance', () => {
+    const n = createNote(db, 'x')
+    saveNote(db, { id: n.id, expectedRevision: 1, title: 'x', content: text('first'), style })
+    expect(
+      code(() =>
+        saveNote(db, {
+          id: n.id,
+          expectedRevision: 1,
+          title: 'x',
+          content: text('stale'),
+          style: { themeId: 'forest', overrides: {} }
+        })
+      )
+    ).toBe('CONFLICT')
+    expect(getNote(db, n.id).style).toEqual(style)
+  })
+
+  it('a damaged stored style is repaired on read and never stops the note opening', () => {
+    const n = createNote(db, 'x')
+    for (const garbage of ['', '{', 'null', '[]', '"text"', '{"themeId":5}']) {
+      db.prepare('UPDATE notes SET style_json = ? WHERE id = ?').run(garbage, n.id)
+      expect(getNote(db, n.id).style).toEqual({ themeId: 'muse.plain@1', overrides: {} })
+      expect(listNotes(db)).toHaveLength(1)
+      expect(listNotes(db)[0]).toMatchObject({ themeId: 'muse.plain@1', tweakCount: 0 })
+    }
+  })
+
+  it('a partly valid stored style keeps its valid parts', () => {
+    const n = createNote(db, 'x')
+    db.prepare('UPDATE notes SET style_json = ? WHERE id = ?').run(
+      JSON.stringify({
+        themeId: 'forest',
+        overrides: { 'color.accent': '#123456', 'color.text': 'red', nope: '#fff' }
+      }),
+      n.id
+    )
+    expect(getNote(db, n.id).style).toEqual({
+      themeId: 'forest',
+      overrides: { 'color.accent': '#123456' }
+    })
+  })
+
+  it('the Phase 3 placeholder style is a valid "no aesthetic" and stays untouched', () => {
+    const n = createNote(db, 'x')
+    expect(raw(n.id).style_json).toBe(JSON.stringify({ themeId: 'muse.plain@1', overrides: {} }))
+  })
+
+  it('a deleted note keeps its row but is gone from lists and opening', () => {
+    const n = createNote(db, 'x')
+    saveNote(db, { id: n.id, expectedRevision: 1, title: 'x', content: text('a'), style })
+    deleteNote(db, n.id)
+    expect(listNotes(db)).toHaveLength(0)
+    expect(code(() => getNote(db, n.id))).toBe('NOT_FOUND')
   })
 })
