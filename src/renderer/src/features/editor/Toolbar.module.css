@@ -25,6 +25,14 @@
   padding-right: 2px;
 }
 
+.trailing {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-3);
+  margin-left: auto;
+  padding: 0 4px 0 var(--ui-space-3);
+}
+
 .key {
   display: inline-grid;
   place-items: center;

@@ -131,3 +131,32 @@
     0 8px 14px -6px var(--ui-shadow-soft),
     0 3px 0 var(--ui-shadow-hard);
 }
+
+/* Compact: a shelf that fits a page-width panel (the note appearance tray). */
+.wrap[data-size='compact'] {
+  margin-bottom: var(--ui-space-3);
+}
+.wrap[data-size='compact'] .shelf {
+  gap: 4px;
+  padding: 18px 6px 0;
+  min-height: 0;
+}
+.wrap[data-size='compact'] .spine {
+  flex-basis: 47px;
+  padding: 10px 0 9px;
+}
+.wrap[data-size='compact'] .spine[aria-selected='true'] {
+  transform: translateY(-12px);
+}
+.wrap[data-size='compact'] .spine:hover {
+  transform: translateY(-6px);
+}
+.wrap[data-size='compact'] .no {
+  margin-top: 7px;
+  font-size: 8px;
+}
+.wrap[data-size='compact'] .crest {
+  width: 11px;
+  height: 11px;
+  margin-bottom: 6px;
+}

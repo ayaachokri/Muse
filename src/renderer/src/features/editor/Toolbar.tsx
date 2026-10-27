@@ -46,7 +46,16 @@ function Key({
 }
 
 /** The "type tray": formatting keys grouped into compartments, pressed like letterpress type. */
-export function Toolbar({ editor, onOpenLink }: { editor: Editor; onOpenLink: () => void }) {
+export function Toolbar({
+  editor,
+  onOpenLink,
+  trailing
+}: {
+  editor: Editor
+  onOpenLink: () => void
+  /** Shown at the right end of the tray (the save status), so it stays legible on any page colour. */
+  trailing?: ReactNode
+}) {
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -146,6 +155,8 @@ export function Toolbar({ editor, onOpenLink }: { editor: Editor; onOpenLink: ()
           <RedoIcon />
         </Key>
       </div>
+
+      {trailing && <div className={styles.trailing}>{trailing}</div>}
     </div>
   )
 }

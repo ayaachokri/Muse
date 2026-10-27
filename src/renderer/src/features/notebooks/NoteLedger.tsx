@@ -3,6 +3,7 @@ import { EXCERPT_LENGTH } from '@shared/model/noteDoc'
 import type { NoteSummary } from '@shared/model/notes'
 import { IconButton } from '../../design-system'
 import { RibbonIcon, TearOutIcon } from '../editor/icons'
+import { AestheticMark } from './AestheticMark'
 import { formatNoteDate, formatWordCount } from './formatNoteDate'
 import styles from './NoteLedger.module.css'
 
@@ -40,7 +41,10 @@ export function NoteLedger({
                     : n.excerpt
                   : 'Nothing written yet'}
               </span>
-              <span className={styles.meta}>{formatWordCount(n.wordCount)}</span>
+              <span className={styles.meta}>
+                <AestheticMark themeId={n.themeId} tweakCount={n.tweakCount} />
+                <span>{formatWordCount(n.wordCount)}</span>
+              </span>
             </Link>
             <div className={styles.actions}>
               <IconButton

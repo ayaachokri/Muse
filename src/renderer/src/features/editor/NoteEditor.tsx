@@ -1,5 +1,5 @@
 import { EditorContent, useEditor, useEditorState, type JSONContent } from '@tiptap/react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Selection } from '@tiptap/pm/state'
 import { Link, useBlocker, useNavigate } from 'react-router'
 import { countWords, type NoteDoc } from '@shared/model/noteDoc'
@@ -9,7 +9,8 @@ import { Button, Dialog, IconButton } from '../../design-system'
 import { ConfirmDelete } from '../notebooks/ConfirmDelete'
 import { formatWordCount } from '../notebooks/formatNoteDate'
 import { buildExtensions } from './extensions'
-import { BackIcon, RibbonIcon, TearOutIcon } from './icons'
+import { AppearanceIcon, BackIcon, RibbonIcon, TearOutIcon } from './icons'
+import { AppearanceTray } from './AppearanceTray'
 import { LinkBar } from './LinkBar'
 import { SaveTag } from './SaveTag'
 import {
@@ -20,8 +21,11 @@ import {
   type SessionAction
 } from './sessionReducer'
 import { Toolbar } from './Toolbar'
+import { useAppearance } from './useAppearance'
 import { useWindowCloseGuard } from './useWindowCloseGuard'
+import { toPageStyle } from '../../themes/noteTheme'
 import styles from './NoteEditor.module.css'
+import themed from './ThemedPage.module.css'
 
 const BRIDGE_DOWN = { code: 'INTERNAL', message: 'Could not reach MUSE’s storage.' }
 
@@ -46,11 +50,23 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
   const [deleting, setDeleting] = useState<null | { busy: boolean; error: string | null }>(null)
   const navigate = useNavigate()
   const titleInput = useRef<HTMLInputElement>(null)
+  const actionsRef = useRef<HTMLDivElement>(null)
 
   const apply = useCallback((action: SessionAction) => {
     sessionRef.current = sessionReducer(sessionRef.current, action)
     setSession(sessionRef.current)
   }, [])
+
+  // The page's look. Applying or resetting counts as an edit (so Ctrl+S, leaving and the close
+  // prompt all cover it), and is saved with the content but kept apart from it.
+  const appearance = useAppearance(note.style, () => apply({ type: 'edited' }))
+  const styleRef = appearance.styleRef
+  // When the picker closes its own buttons disappear, so hand focus back to the button that opened it.
+  const closePicker = (how: () => void) => () => {
+    how()
+    actionsRef.current?.querySelector('button')?.focus()
+  }
+  const page = useMemo(() => toPageStyle(appearance.renderStyle), [appearance.renderStyle])
 
   const extensions = useMemo(() => buildExtensions(), [])
   const editor = useEditor({
@@ -104,7 +120,8 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
           id: note.id,
           expectedRevision: sessionRef.current.revision,
           title: sentTitle,
-          content: editor.getJSON() as unknown as NoteDoc
+          content: editor.getJSON() as unknown as NoteDoc,
+          style: styleRef.current
         })
       } catch {
         result = { ok: false as const, error: BRIDGE_DOWN }
@@ -133,7 +150,7 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
     } finally {
       inFlight.current = null
     }
-  }, [apply, editor, note.id])
+  }, [apply, editor, note.id, styleRef])
 
   // ───────── leaving the page ─────────
   // Going anywhere else (another note, the sidebar, Back) first saves; if that fails we stay.
@@ -231,6 +248,7 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
     editor.commands.setContent(fresh.data.content as JSONContent, { emitUpdate: false })
     titleRef.current = fresh.data.title
     setTitle(fresh.data.title)
+    appearance.adopt(fresh.data.style)
     apply({ type: 'reloaded', revision: fresh.data.revision, savedAt: fresh.data.updatedAt })
   }
 
@@ -274,7 +292,14 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
         <Link to="/notebooks" className={styles.back}>
           <BackIcon /> <span>Notebooks</span>
         </Link>
-        <div className={styles.pageActions}>
+        <div className={styles.pageActions} ref={actionsRef}>
+          <IconButton
+            label="Choose this page’s aesthetic"
+            pressed={appearance.tray !== null}
+            onClick={() => (appearance.tray ? appearance.cancel() : appearance.open())}
+          >
+            <AppearanceIcon />
+          </IconButton>
           <IconButton
             label={isFavorite ? 'Remove this page from favorites' : 'Add this page to favorites'}
             pressed={isFavorite}
@@ -299,7 +324,24 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
 
       <div className={styles.tray}>
         <div className={styles.band} aria-hidden="true" />
-        <Toolbar editor={editor} onOpenLink={openLink} />
+        <Toolbar
+          editor={editor}
+          onOpenLink={openLink}
+          trailing={
+            <>
+              <SaveTag status={status} savedAt={session.savedAt} />
+              <Button
+                size="sm"
+                variant={status === 'saved' ? 'secondary' : 'primary'}
+                disabled={status === 'saved' || status === 'saving'}
+                onClick={() => void save()}
+                title="Save (Ctrl+S)"
+              >
+                Save
+              </Button>
+            </>
+          }
+        />
         {link && (
           <LinkBar
             initialHref={link.href}
@@ -311,91 +353,107 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
         )}
       </div>
 
-      <article className={styles.sheet}>
-        <header className={styles.folio}>
-          <p className={styles.words}>{formatWordCount(live.words)}</p>
-          <div className={styles.saveArea}>
-            <SaveTag status={status} savedAt={session.savedAt} />
-            <Button
-              size="sm"
-              variant={status === 'saved' ? 'secondary' : 'primary'}
-              disabled={status === 'saved' || status === 'saving'}
-              onClick={() => void save()}
-              title="Save (Ctrl+S)"
-            >
-              Save
-            </Button>
+      <div
+        className={`${styles.desk} ${page.themed ? themed.themed : ''}`}
+        style={page.vars as CSSProperties}
+      >
+        <article
+          className={styles.sheet}
+          data-role="sheet"
+          data-pattern={page.pattern}
+          data-frame={page.frame}
+        >
+          <input
+            ref={titleInput}
+            data-role="title"
+            className={styles.title}
+            type="text"
+            value={title}
+            maxLength={300}
+            placeholder="Untitled page"
+            aria-label="Page title"
+            autoComplete="off"
+            onChange={(e) => {
+              titleRef.current = e.target.value
+              setTitle(e.target.value)
+              apply({ type: 'edited' })
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                // Synchronously, so the very next keystroke already lands in the page text.
+                editor.view.dispatch(
+                  editor.state.tr.setSelection(Selection.atStart(editor.state.doc))
+                )
+                editor.view.focus()
+              }
+            }}
+          />
+
+          <div
+            className={styles.rule}
+            data-role="rule"
+            data-divider={page.divider}
+            aria-hidden="true"
+          >
+            <span />
           </div>
-        </header>
 
-        <input
-          ref={titleInput}
-          className={styles.title}
-          type="text"
-          value={title}
-          maxLength={300}
-          placeholder="Untitled page"
-          aria-label="Page title"
-          autoComplete="off"
-          onChange={(e) => {
-            titleRef.current = e.target.value
-            setTitle(e.target.value)
-            apply({ type: 'edited' })
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              // Synchronously, so the very next keystroke already lands in the page text.
-              editor.view.dispatch(
-                editor.state.tr.setSelection(Selection.atStart(editor.state.doc))
-              )
-              editor.view.focus()
-            }
-          }}
-        />
-
-        {status === 'conflict' && (
-          <div className={styles.banner} role="alert">
-            <p>
-              This page was changed somewhere else since you opened it. What you typed is still
-              here.
-            </p>
-            <div className={styles.bannerActions}>
-              <Button size="sm" variant="primary" onClick={() => void keepMine()}>
-                Keep my version
-              </Button>
-              <Button size="sm" onClick={() => void loadSaved()}>
-                Load the saved version
-              </Button>
+          {status === 'conflict' && (
+            <div className={styles.banner} role="alert">
+              <p>
+                This page was changed somewhere else since you opened it. What you typed is still
+                here.
+              </p>
+              <div className={styles.bannerActions}>
+                <Button size="sm" variant="primary" onClick={() => void keepMine()}>
+                  Keep my version
+                </Button>
+                <Button size="sm" onClick={() => void loadSaved()}>
+                  Load the saved version
+                </Button>
+              </div>
             </div>
-          </div>
-        )}
-        {status === 'error' && (
-          <div className={styles.banner} role="alert">
-            <p>
-              This page could not be saved. {session.error?.message} What you typed is still here.
-            </p>
-            <div className={styles.bannerActions}>
-              <Button size="sm" variant="primary" onClick={() => void save()}>
-                Try again
-              </Button>
-            </div>
-          </div>
-        )}
-
-        <div className={styles.body}>
-          <EditorContent editor={editor} />
-          {live.empty && (
-            <p className={styles.hint} aria-hidden="true">
-              Start writing…
-            </p>
           )}
-        </div>
-      </article>
+          {status === 'error' && (
+            <div className={styles.banner} role="alert">
+              <p>
+                This page could not be saved. {session.error?.message} What you typed is still here.
+              </p>
+              <div className={styles.bannerActions}>
+                <Button size="sm" variant="primary" onClick={() => void save()}>
+                  Try again
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <div className={styles.body} data-role="body">
+            <EditorContent editor={editor} />
+            {live.empty && (
+              <p className={styles.hint} data-role="hint" aria-hidden="true">
+                Start writing…
+              </p>
+            )}
+          </div>
+        </article>
+      </div>
+
+      {appearance.tray && (
+        <AppearanceTray
+          applied={appearance.style}
+          tray={appearance.tray}
+          onSelect={appearance.select}
+          onKeepTweaks={appearance.setKeepTweaks}
+          onApply={closePicker(appearance.apply)}
+          onCancel={closePicker(appearance.cancel)}
+          onReset={closePicker(appearance.reset)}
+        />
+      )}
 
       <p className={styles.footnote}>
-        Ctrl+S saves · Ctrl+K adds a link · Ctrl+click opens one · Markdown shortcuts work: #, -,
-        1., [ ], ```
+        {formatWordCount(live.words)} · Ctrl+S saves · Ctrl+K adds a link · Ctrl+click opens one ·
+        Markdown shortcuts work: #, -, 1., [ ], ```
       </p>
 
       {deleting && (

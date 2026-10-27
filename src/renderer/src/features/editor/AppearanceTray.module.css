@@ -1,0 +1,180 @@
+/* The appearance tray: a binder's drawer opened above the page. */
+.tray {
+  /* A dock: it stays at the bottom of the window so the page above remains visible while you preview. */
+  position: sticky;
+  bottom: 12px;
+  z-index: 6;
+  margin: var(--ui-space-6) 0 var(--ui-space-2);
+  padding: var(--ui-space-4) var(--ui-space-5) var(--ui-space-3);
+  background: var(--ui-surface-sunken) var(--ui-grain);
+  border: 1.5px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-sm);
+  box-shadow:
+    0 3px 0 var(--ui-border-strong),
+    0 -14px 30px -14px rgb(0 0 0 / 0.4);
+}
+/* an index tab sticking out of the top edge */
+.tab {
+  position: absolute;
+  top: -13px;
+  left: var(--ui-space-5);
+  margin: 0;
+  padding: 5px 14px 4px;
+  font: 700 0.6875rem / 1 var(--ui-font-label);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ui-accent-contrast);
+  background: var(--ui-accent);
+  border-radius: 3px 3px 0 0;
+}
+.state {
+  margin: 0 0 var(--ui-space-2);
+  min-height: 1.25em;
+  font-size: var(--ui-text-sm);
+  color: var(--ui-text-muted);
+}
+
+.row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--ui-space-3);
+  min-width: 0;
+}
+.shelf {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* "No aesthetic": a blank notebook with a dashed spine */
+.plain {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 92px;
+  margin-bottom: 14px;
+  padding: 8px 0;
+  color: var(--ui-text-muted);
+  background: var(--ui-surface-raised);
+  border: 2px dashed var(--ui-border-strong);
+  border-bottom-width: 0;
+  border-radius: 3px 3px 0 0;
+  cursor: pointer;
+  transition:
+    transform var(--ui-dur-base) var(--ui-ease-out),
+    color var(--ui-dur-fast) var(--ui-ease-out);
+}
+.plain span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+  font: 700 0.625rem / 1 var(--ui-font-label);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.plain:hover {
+  color: var(--ui-text);
+  transform: translateY(-6px);
+}
+.plain[aria-pressed='true'] {
+  color: var(--ui-accent-strong);
+  border-style: solid;
+  border-color: var(--ui-accent);
+  transform: translateY(-14px);
+}
+
+.info {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--ui-space-5);
+  align-items: start;
+  padding-top: var(--ui-space-2);
+  border-top: 3px double var(--ui-border-strong);
+}
+.name {
+  margin: 0;
+  font-size: var(--ui-text-xl);
+  letter-spacing: -0.01em;
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 1;
+}
+.tagline {
+  margin: 4px 0 0;
+  color: var(--ui-text-muted);
+  font-size: var(--ui-text-md);
+  line-height: 1.45;
+}
+.materials {
+  margin: 6px 0 0;
+  font: 400 var(--ui-text-sm) / 1.5 var(--ui-font-label);
+  color: var(--ui-text-muted);
+}
+.materials span {
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 0.6875rem;
+  margin-right: 6px;
+  color: var(--ui-accent-strong);
+}
+
+.controls {
+  display: grid;
+  gap: var(--ui-space-3);
+  justify-items: end;
+}
+.rule {
+  justify-self: stretch;
+  margin: 0;
+  padding: var(--ui-space-2) var(--ui-space-3) var(--ui-space-2);
+  border: 1.5px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-xs);
+  background: var(--ui-surface-raised);
+}
+.rule legend {
+  padding: 0 6px;
+  font: 700 0.625rem / 1 var(--ui-font-label);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+}
+.rule label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: var(--ui-text-md);
+  cursor: pointer;
+}
+.rule input {
+  accent-color: var(--ui-accent);
+  width: 15px;
+  height: 15px;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ui-space-2);
+}
+
+/* Short windows: keep the page visible. The preview on the page is the real description. */
+@media (max-height: 820px) {
+  .tray {
+    padding-top: var(--ui-space-3);
+    margin-top: var(--ui-space-5);
+  }
+  .tagline,
+  .materials {
+    display: none;
+  }
+  .info {
+    align-items: center;
+    padding-top: 4px;
+  }
+  .state {
+    margin-bottom: 0;
+  }
+}

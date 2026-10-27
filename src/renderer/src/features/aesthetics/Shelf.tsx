@@ -15,14 +15,19 @@ export function Shelf({
   items,
   selectedId,
   plannedCount,
-  onSelect
+  onSelect,
+  compact = false
 }: {
   items: readonly AestheticPreset[]
+  /** An id that is not in `items` (or '') means nothing is selected; the first spine stays reachable by keyboard. */
   selectedId: string
   plannedCount: number
   onSelect: (id: string) => void
+  /** A smaller shelf that fits a page-width panel (used when choosing a note's aesthetic). */
+  compact?: boolean
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([])
+  const hasSelection = items.some((a) => a.id === selectedId)
 
   const onKeyDown = (e: KeyboardEvent, index: number) => {
     const last = items.length - 1
@@ -43,7 +48,7 @@ export function Shelf({
   }
 
   return (
-    <div className={styles.wrap}>
+    <div className={styles.wrap} data-size={compact ? 'compact' : undefined}>
       <div className={styles.shelf} role="tablist" aria-label="Aesthetics shelf">
         {items.map((a, i) => {
           const t = resolveTokens(a.tokens)
@@ -51,8 +56,8 @@ export function Shelf({
           const size = Math.round(15 * fontFactor(t['font.h1.family'] ?? ''))
           const style = {
             ...toCssVars(t),
-            height: heights[i % heights.length],
-            '--spine-size': `${Math.max(9, size)}px`
+            height: Math.round((heights[i % heights.length] ?? 210) * (compact ? 0.6 : 1)),
+            '--spine-size': `${Math.max(9, Math.round(size * (compact ? 0.82 : 1)))}px`
           } as CSSProperties
           return (
             <button
@@ -66,7 +71,7 @@ export function Shelf({
               aria-selected={selected}
               aria-controls={panelId}
               aria-label={a.name}
-              tabIndex={selected ? 0 : -1}
+              tabIndex={selected || (!hasSelection && i === 0) ? 0 : -1}
               className={styles.spine}
               style={style}
               onClick={() => onSelect(a.id)}

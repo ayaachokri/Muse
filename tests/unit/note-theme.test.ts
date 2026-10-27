@@ -1,13 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { PLAIN_THEME_ID } from '../../src/shared/model/noteStyle'
 import { TOKEN_DEFAULTS } from '../../src/renderer/src/themes/catalog'
+import { contrastRatio } from '../../src/renderer/src/themes/contrast'
 import {
   PAGE_UNIT_PX,
+  applyAesthetic,
   cqwToPx,
+  derivePageColors,
+  describeMaterials,
   describeNoteStyle,
+  ensureContrast,
   findAesthetic,
+  mixHex,
+  resetTweaks,
   resolveNoteTokens,
-  toPageCssVars
+  sameStyle,
+  toPageCssVars,
+  toPageStyle
 } from '../../src/renderer/src/themes/noteTheme'
 import { AESTHETICS } from '../../src/renderer/src/themes/presets'
 
@@ -141,5 +150,181 @@ describe('describeNoteStyle / findAesthetic', () => {
     for (const a of AESTHETICS) expect(findAesthetic(a.id)).toBe(a)
     expect(findAesthetic('nope')).toBeUndefined()
     expect(findAesthetic(PLAIN_THEME_ID)).toBeUndefined()
+  })
+})
+
+describe('applyAesthetic — the documented rule for choosing an aesthetic', () => {
+  const tweaked = {
+    themeId: 'cosmic-muse',
+    overrides: { 'font.body.family': "'Spectral', Georgia, serif", 'color.highlight': '#2e7d32' }
+  }
+
+  it('"keep my tweaks" changes only the preset; the overrides come along', () => {
+    expect(applyAesthetic(tweaked, 'ocean', true)).toEqual({
+      themeId: 'ocean',
+      overrides: tweaked.overrides
+    })
+  })
+  it('"start fresh" changes the preset and clears every tweak', () => {
+    expect(applyAesthetic(tweaked, 'ocean', false)).toEqual({ themeId: 'ocean', overrides: {} })
+  })
+  it('works from and to the plain page', () => {
+    expect(applyAesthetic(plain, 'forest', true)).toEqual({ themeId: 'forest', overrides: {} })
+    expect(applyAesthetic(tweaked, PLAIN_THEME_ID, true)).toEqual({
+      themeId: PLAIN_THEME_ID,
+      overrides: tweaked.overrides
+    })
+    expect(applyAesthetic(tweaked, PLAIN_THEME_ID, false)).toEqual(plain)
+  })
+  it('never mutates the style it was given, and never shares its overrides object', () => {
+    const before = JSON.stringify(tweaked)
+    const next = applyAesthetic(tweaked, 'ocean', true)
+    next.overrides['color.accent'] = '#000000'
+    expect(JSON.stringify(tweaked)).toBe(before)
+  })
+  it('resetTweaks keeps the preset and drops the tweaks', () => {
+    expect(resetTweaks(tweaked)).toEqual({ themeId: 'cosmic-muse', overrides: {} })
+    expect(resetTweaks(plain)).toEqual(plain)
+  })
+  it('sameStyle compares preset and overrides, ignoring key order', () => {
+    expect(
+      sameStyle(tweaked, {
+        themeId: 'cosmic-muse',
+        overrides: {
+          'color.highlight': '#2e7d32',
+          'font.body.family': "'Spectral', Georgia, serif"
+        }
+      })
+    ).toBe(true)
+    expect(sameStyle(tweaked, resetTweaks(tweaked))).toBe(false)
+    expect(sameStyle(tweaked, { ...tweaked, themeId: 'ocean' })).toBe(false)
+    expect(sameStyle(plain, { themeId: PLAIN_THEME_ID, overrides: {} })).toBe(true)
+  })
+})
+
+describe('mixHex / ensureContrast', () => {
+  it('mixes hex colours, and leaves anything else alone', () => {
+    expect(mixHex('#000000', '#ffffff', 0)).toBe('#000000')
+    expect(mixHex('#000000', '#ffffff', 1)).toBe('#ffffff')
+    expect(mixHex('#000000', '#ffffff', 0.5)).toBe('#808080')
+    expect(mixHex('#f00', '#00f', 0.5)).toBe('#800080')
+    expect(mixHex('red', '#fff', 0.5)).toBe('red')
+  })
+  it('returns a passing colour unchanged', () => {
+    expect(ensureContrast('#000000', '#ffffff', '#111111', 4.5)).toBe('#000000')
+  })
+  it('nudges a failing colour toward the target only until it passes', () => {
+    const fixed = ensureContrast('#ff99cc', '#fff5fa', '#25222a', 4.5)
+    expect(contrastRatio(fixed, '#fff5fa')).toBeGreaterThanOrEqual(4.5)
+    expect(fixed).not.toBe('#ff99cc')
+    // still recognisably pink-ish, not just the text colour
+    expect(fixed).not.toBe('#25222a')
+  })
+  it('falls back to the target when nothing in between passes', () => {
+    expect(ensureContrast('#777777', '#808080', '#000000', 7)).toMatch(/^#/)
+  })
+  it('does not touch non-hex input', () => {
+    expect(ensureContrast('hotpink', '#fff', '#000', 4.5)).toBe('hotpink')
+  })
+})
+
+describe('derivePageColors — readable on every aesthetic', () => {
+  for (const a of AESTHETICS) {
+    it(`${a.name}: links ≥ 4.5:1, markers ≥ 3:1, code text ≥ 4.5:1, ticks readable`, () => {
+      const t = resolveNoteTokens({ themeId: a.id, overrides: {} })
+      const d = derivePageColors(t)
+      const bg = t['color.page-bg'] as string
+      expect(contrastRatio(d['--muse-color-link'] as string, bg), 'link').toBeGreaterThanOrEqual(
+        4.5
+      )
+      expect(
+        contrastRatio(d['--muse-color-marker'] as string, bg),
+        'marker'
+      ).toBeGreaterThanOrEqual(3)
+      expect(
+        contrastRatio(t['color.text'] as string, d['--muse-color-code-bg'] as string),
+        'code'
+      ).toBeGreaterThanOrEqual(4.5)
+      expect(
+        contrastRatio(d['--muse-color-on-marker'] as string, d['--muse-color-marker'] as string),
+        'tick'
+      ).toBeGreaterThanOrEqual(4.5)
+    })
+  }
+  it('keeps a good accent exactly as the preset designed it', () => {
+    const t = resolveNoteTokens({ themeId: 'cosmic-muse', overrides: {} })
+    expect(derivePageColors(t)['--muse-color-link']).toBe(t['color.accent'])
+  })
+  it('follows the person: a custom page colour re-derives readable links', () => {
+    const t = resolveNoteTokens({
+      themeId: 'sweet-kawaii',
+      overrides: { 'color.page-bg': '#102a43' }
+    })
+    expect(
+      contrastRatio(derivePageColors(t)['--muse-color-link'] as string, '#102a43')
+    ).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+describe('toPageStyle', () => {
+  it('the plain page is not themed and sets no variables (the Phase 3 look is untouched)', () => {
+    const p = toPageStyle(plain)
+    expect(p.themed).toBe(false)
+    expect(p.vars).toEqual({})
+  })
+  it('a preset is themed and carries variables plus its decoration choices', () => {
+    const p = toPageStyle({ themeId: 'pixel-retro', overrides: {} })
+    expect(p.themed).toBe(true)
+    expect(p.vars['--muse-color-page-bg']).toBe(
+      findAesthetic('pixel-retro')!.tokens['color.page-bg']
+    )
+    expect(p.vars['--muse-color-link']).toBeTruthy()
+    expect(p.pattern).toBe('dither')
+    expect(p.frame).toBe('pixel')
+  })
+  it('tweaks on the plain page make it themed (a custom font must show)', () => {
+    const p = toPageStyle({ themeId: PLAIN_THEME_ID, overrides: { 'page.pattern': 'grid' } })
+    expect(p.themed).toBe(true)
+    expect(p.pattern).toBe('grid')
+  })
+  it('every preset yields a complete, cqw-free variable set with valid decoration names', () => {
+    for (const a of AESTHETICS) {
+      const p = toPageStyle({ themeId: a.id, overrides: {} })
+      for (const [k, v] of Object.entries(p.vars))
+        expect(v.includes('cqw'), `${a.name} ${k}`).toBe(false)
+      expect(p.pattern.length).toBeGreaterThan(0)
+    }
+  })
+})
+
+describe('describeMaterials (what a real page gets)', () => {
+  it('names fonts, pattern, frame, divider and bullet from the tokens', () => {
+    const t = resolveNoteTokens({ themeId: 'pixel-retro', overrides: {} })
+    const m = describeMaterials(t)
+    expect(m).toContain('dither pattern')
+    expect(m).toContain('pixel frame')
+    expect(m.some((x) => x.endsWith('headings'))).toBe(true)
+    expect(m.some((x) => x.endsWith('bullets'))).toBe(true)
+  })
+  it('leaves out a pattern or frame that is "none"', () => {
+    const m = describeMaterials({
+      ...TOKEN_DEFAULTS,
+      'page.pattern': 'none',
+      'decor.frame': 'none'
+    })
+    expect(m.some((x) => /pattern|grid|lines|paper|stars|frame|shapes/.test(x))).toBe(false)
+  })
+  it('never mentions the gallery specimen illustrations', () => {
+    for (const a of AESTHETICS) {
+      const text = describeMaterials(resolveNoteTokens({ themeId: a.id, overrides: {} })).join(' ')
+      expect(text, a.name).not.toMatch(/ring|sticky|inventory|HP|star-chart|stamp/i)
+      expect(text.length, a.name).toBeGreaterThan(10)
+    }
+  })
+  it('follows the tweaks it is given', () => {
+    const m = describeMaterials(
+      resolveNoteTokens({ themeId: 'forest', overrides: { 'page.pattern': 'grid' } })
+    )
+    expect(m).toContain('grid')
   })
 })

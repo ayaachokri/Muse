@@ -285,6 +285,66 @@ try {
           'hello smoke' &&
         (await page.evaluate(`!!document.querySelector('[role=toolbar]')`)) === true
     )
+    // Phase 4 · Batch 2: the aesthetic picker on a real page (the page is open in the editor here)
+    const deskVar = `document.querySelector('[data-role=sheet]').parentElement.style.getPropertyValue('--muse-color-page-bg')`
+    const statusText = `[...document.querySelectorAll('[role=status]')].map((e) => e.textContent).join(' | ')`
+    await call(
+      `document.querySelector('button[aria-label="Choose this page’s aesthetic"]')?.click()`
+    )
+    await sleep(300)
+    check(
+      'editor: the aesthetic picker offers plain paper and all 14 spines',
+      (await call(`document.querySelectorAll('[role=tab]').length`)) === 14 &&
+        (await call(
+          `[...document.querySelectorAll('section[aria-label^="Choose"] button')].some((b) => b.textContent.trim() === 'Plain paper')`
+        )) === true
+    )
+    const cosmicBg = await call(deskVar)
+    await call(`document.querySelector('[role=tab][aria-label="Forest Aesthetic"]').click()`)
+    await sleep(300)
+    const previewBg = await call(deskVar)
+    const previewStatus = await call(statusText)
+    check(
+      'editor: previewing an aesthetic restyles the page but leaves it saved',
+      previewBg &&
+        previewBg !== cosmicBg &&
+        previewStatus.includes('Saved') &&
+        !previewStatus.includes('Unsaved'),
+      `${cosmicBg} → ${previewBg}`
+    )
+    await call(
+      `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Apply Forest Aesthetic').click()`
+    )
+    await sleep(300)
+    const appliedStatus = await call(statusText)
+    await call(
+      `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Save').click()`
+    )
+    await sleep(600)
+    const afterPicker = await call(`window.muse.notes.get({ id: ${JSON.stringify(noteId)} })`)
+    check(
+      'editor: Apply marks the page unsaved; Save stores the aesthetic and keeps the tweaks',
+      appliedStatus.includes('Unsaved changes') &&
+        afterPicker?.data?.style?.themeId === 'forest' &&
+        afterPicker.data.style.overrides['color.highlight'] === '#2e7d32' &&
+        afterPicker.data.content.content?.[0]?.content?.[0]?.text === 'hello smoke',
+      JSON.stringify(afterPicker?.data?.style)
+    )
+    await call(
+      `document.querySelector('button[aria-label="Choose this page’s aesthetic"]')?.click()`
+    )
+    await sleep(250)
+    await call(`document.querySelector('[role=tab][aria-label="Pixel / Retro Gaming"]').click()`)
+    await sleep(250)
+    await page.evaluate(
+      `document.querySelector('section[aria-label^="Choose"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`
+    )
+    await sleep(250)
+    check(
+      'editor: Escape cancels a preview (the page returns to what is saved)',
+      (await call(deskVar)) === previewBg && !(await call(statusText)).includes('Unsaved')
+    )
+
     const fav = await call(
       `window.muse.notes.setFavorite({ id: ${JSON.stringify(noteId)}, value: true })`
     )

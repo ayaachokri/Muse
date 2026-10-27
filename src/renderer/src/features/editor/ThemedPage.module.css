@@ -1,0 +1,338 @@
+/*
+ * A note painted in an aesthetic. ONE generic stylesheet for all of them: everything comes from
+ * the --muse-* variables the page sets (see themes/noteTheme.ts), so no preset needs its own
+ * component. Applied to the "desk" wrapper; elements are found by data-role so this file can
+ * restyle the editor's own classes without reaching into them.
+ *
+ * Patterns, frames and dividers are the same vocabulary as the gallery's MiniPage, in real pixels.
+ * Nothing here is expensive: static gradients, one soft shadow, no filters, no animation.
+ */
+
+/* ───────── desk: the mat behind the page ───────── */
+.themed {
+  margin: 0 -32px;
+  padding: 32px;
+  background-color: var(--muse-color-desk-bg);
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muse-color-text) 12%, transparent);
+}
+
+/* ───────── the page ───────── */
+.themed [data-role='sheet'] {
+  --page-text: var(--muse-color-text);
+  --page-muted: var(--muse-color-text-muted);
+  --page-heading: var(--muse-color-heading);
+  --page-link: var(--muse-color-link);
+  --page-rule: var(--muse-color-border);
+  --page-code-bg: var(--muse-color-code-bg);
+  --page-font: var(--muse-font-body-family);
+  --page-heading-font: var(--muse-font-h1-family);
+  --page-size: var(--muse-font-body-size);
+  --page-leading: 1.7;
+
+  padding: 56px 64px 80px;
+  color: var(--muse-color-text);
+  background-color: var(--muse-color-page-bg);
+  background-image: none;
+  border: 0;
+  border-radius: var(--muse-page-radius);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.18),
+    0 14px 30px -16px rgb(0 0 0 / 0.45);
+}
+.themed [data-role='sheet']:focus-within {
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.18),
+    0 18px 34px -16px rgb(0 0 0 / 0.55);
+}
+/* the Phase 3 ledger margin rule belongs to the plain page only */
+.themed [data-role='sheet']::before,
+.themed [data-role='sheet']::after {
+  display: none;
+}
+.themed [data-role='sheet'] ::selection {
+  color: inherit;
+  background: color-mix(in srgb, var(--muse-color-marker) 40%, transparent);
+}
+
+/* ───────── patterns (page.pattern) ───────── */
+.themed [data-role='sheet'][data-pattern='paper-noise'] {
+  background-image:
+    var(--ui-grain), radial-gradient(ellipse at center, transparent 55%, rgb(110 75 30 / 0.16));
+}
+.themed [data-role='sheet'][data-pattern='grid'] {
+  background-image:
+    linear-gradient(
+      color-mix(in srgb, var(--muse-color-text) 9%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--muse-color-text) 9%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 28px 28px;
+}
+.themed [data-role='sheet'][data-pattern='dots'] {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--muse-color-marker) 55%, transparent) 1.5px,
+    transparent 2px
+  );
+  background-size: 24px 24px;
+}
+.themed [data-role='sheet'][data-pattern='lines'] {
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent 47px,
+      color-mix(in srgb, var(--muse-color-accent) 40%, transparent) 47px 48px,
+      transparent 48px
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 27px,
+      color-mix(in srgb, var(--muse-color-text) 13%, transparent) 27px 28px
+    );
+  background-position:
+    0 0,
+    0 26px;
+}
+.themed [data-role='sheet'][data-pattern='graph'] {
+  background-image:
+    linear-gradient(
+      color-mix(in srgb, var(--muse-color-accent) 15%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--muse-color-accent) 15%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 24px 24px;
+}
+.themed [data-role='sheet'][data-pattern='dither'] {
+  background-image: repeating-conic-gradient(
+    color-mix(in srgb, var(--muse-color-text) 6%, transparent) 0 25%,
+    transparent 0 50%
+  );
+  background-size: 16px 16px;
+}
+.themed [data-role='sheet'][data-pattern='blobs'] {
+  background-image:
+    radial-gradient(
+      circle at 8% 6%,
+      color-mix(in srgb, var(--muse-color-accent-2) 40%, transparent) 0 150px,
+      transparent 151px
+    ),
+    radial-gradient(
+      circle at 98% 94%,
+      color-mix(in srgb, var(--muse-color-accent) 28%, transparent) 0 200px,
+      transparent 201px
+    ),
+    radial-gradient(
+      circle at 94% 5%,
+      color-mix(in srgb, var(--muse-color-heading) 18%, transparent) 0 110px,
+      transparent 111px
+    );
+}
+.themed [data-role='sheet'][data-pattern='starfield'] {
+  --star: color-mix(in srgb, var(--muse-color-text) 78%, transparent);
+  --star-dim: color-mix(in srgb, var(--muse-color-text) 45%, transparent);
+  background-image:
+    radial-gradient(1.5px 1.5px at 8% 12%, var(--star), transparent),
+    radial-gradient(1px 1px at 22% 31%, var(--star-dim), transparent),
+    radial-gradient(2px 2px at 36% 7%, var(--star), transparent),
+    radial-gradient(1px 1px at 51% 22%, var(--star-dim), transparent),
+    radial-gradient(1.5px 1.5px at 67% 14%, var(--star), transparent),
+    radial-gradient(1px 1px at 83% 29%, var(--star-dim), transparent),
+    radial-gradient(2px 2px at 93% 9%, var(--star), transparent),
+    radial-gradient(1px 1px at 14% 52%, var(--star-dim), transparent),
+    radial-gradient(1.5px 1.5px at 44% 61%, var(--star), transparent),
+    radial-gradient(1px 1px at 72% 48%, var(--star-dim), transparent),
+    radial-gradient(1.5px 1.5px at 90% 71%, var(--star), transparent),
+    radial-gradient(1px 1px at 27% 84%, var(--star-dim), transparent),
+    radial-gradient(2px 2px at 58% 91%, var(--star), transparent),
+    radial-gradient(1px 1px at 81% 95%, var(--star-dim), transparent),
+    radial-gradient(
+      ellipse at 85% 12%,
+      color-mix(in srgb, var(--muse-color-accent-2) 14%, transparent),
+      transparent 55%
+    );
+  background-repeat: no-repeat;
+}
+
+/* ───────── frames (decor.frame) ───────── */
+.themed [data-role='sheet'][data-frame='hairline'] {
+  border: 1px solid var(--muse-color-border);
+}
+.themed [data-role='sheet'][data-frame='double'] {
+  border: 4px double var(--muse-color-border);
+}
+.themed [data-role='sheet'][data-frame='dashed'] {
+  border: 2px dashed var(--muse-color-border);
+}
+.themed [data-role='sheet'][data-frame='pixel'] {
+  border: 4px solid var(--muse-color-border);
+  box-shadow: none;
+  clip-path: polygon(
+    0 8px,
+    8px 8px,
+    8px 0,
+    calc(100% - 8px) 0,
+    calc(100% - 8px) 8px,
+    100% 8px,
+    100% calc(100% - 8px),
+    calc(100% - 8px) calc(100% - 8px),
+    calc(100% - 8px) 100%,
+    8px 100%,
+    8px calc(100% - 8px),
+    0 calc(100% - 8px)
+  );
+}
+
+/* ───────── title and the divider under it (decor.divider) ───────── */
+.themed [data-role='title'] {
+  margin: 0;
+  padding: 0;
+  font-family: var(--muse-font-h1-family);
+  font-size: var(--muse-font-h1-size);
+  font-weight: var(--muse-font-h1-weight);
+  line-height: var(--muse-font-h1-line);
+  letter-spacing: 0;
+  color: var(--muse-color-heading);
+  border-bottom: 0;
+}
+.themed [data-role='title']::placeholder {
+  color: var(--muse-color-text-muted);
+  opacity: 0.8;
+}
+.themed [data-role='rule'] {
+  display: block;
+  margin: 16px 0 30px;
+  color: var(--muse-color-marker);
+}
+.themed [data-role='rule'] > span {
+  display: none;
+}
+.themed [data-role='rule'][data-divider='thin'] {
+  height: 1px;
+  background: var(--muse-color-border);
+}
+.themed [data-role='rule'][data-divider='dashed'] {
+  border-top: 2px dashed var(--muse-color-accent-2);
+}
+.themed [data-role='rule'][data-divider='pixel'] {
+  height: 5px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--muse-color-marker) 0 6px,
+    transparent 6px 12px
+  );
+}
+.themed [data-role='rule'][data-divider='ornament'] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.themed [data-role='rule'][data-divider='ornament']::before,
+.themed [data-role='rule'][data-divider='ornament']::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--muse-color-accent-2);
+}
+.themed [data-role='rule'][data-divider='ornament'] > span {
+  display: block;
+  line-height: 1;
+  font-size: 18px;
+  color: var(--muse-color-accent-2);
+}
+.themed [data-role='rule'][data-divider='ornament'] > span::before {
+  content: var(--muse-decor-bullet);
+}
+.themed [data-role='rule'][data-divider='brush'] {
+  height: 12px;
+  background: var(--muse-color-marker);
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'><path d='M2 8C20 1 34 13 54 7S88 1 108 8 150 13 170 6 192 6 198 8' fill='none' stroke='black' stroke-width='4' stroke-linecap='round'/></svg>")
+    center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'><path d='M2 8C20 1 34 13 54 7S88 1 108 8 150 13 170 6 192 6 198 8' fill='none' stroke='black' stroke-width='4' stroke-linecap='round'/></svg>")
+    center / 100% 100% no-repeat;
+}
+.themed [data-role='rule'][data-divider='mono'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 0.85em / 1 var(--muse-font-label-family);
+}
+.themed [data-role='rule'][data-divider='mono']::before {
+  content: '//';
+  color: var(--muse-color-accent-2);
+}
+.themed [data-role='rule'][data-divider='mono']::after {
+  content: '';
+  flex: 1;
+  border-top: 1px dashed var(--muse-color-border);
+}
+
+/* ───────── the writing ───────── */
+.themed [data-role='body'] :global(.ProseMirror) {
+  caret-color: var(--muse-color-marker);
+}
+.themed [data-role='body'] :global(.ProseMirror) h1,
+.themed [data-role='body'] :global(.ProseMirror) h2,
+.themed [data-role='body'] :global(.ProseMirror) h3 {
+  font-weight: var(--muse-font-h1-weight);
+  line-height: var(--muse-font-h1-line);
+  font-variation-settings: normal;
+}
+/* Headings follow the title's size, so a big-lettered aesthetic stays big all the way down. */
+.themed [data-role='body'] :global(.ProseMirror) h1 {
+  font-size: max(11px, calc(var(--muse-font-h1-size) * 0.8));
+}
+.themed [data-role='body'] :global(.ProseMirror) h2 {
+  font-size: max(11px, calc(var(--muse-font-h1-size) * 0.64));
+}
+.themed [data-role='body'] :global(.ProseMirror) h3 {
+  font-size: max(11px, calc(var(--muse-font-h1-size) * 0.5));
+}
+/* the aesthetic's own bullet glyph */
+.themed [data-role='body'] :global(.ProseMirror) ul:not([data-type='taskList']) > li::marker {
+  content: var(--muse-decor-bullet) '\00a0';
+  color: var(--muse-color-marker);
+}
+.themed [data-role='body'] :global(.ProseMirror) li::marker {
+  color: var(--muse-color-marker);
+}
+.themed [data-role='hint'] {
+  color: var(--muse-color-text-muted);
+}
+
+/* checklists keep their square box, inked in the page's own colours */
+.themed [data-role='body'] :global(.ProseMirror) ul[data-type='taskList'] input[type='checkbox'] {
+  background: transparent;
+  border-color: var(--muse-color-text-muted);
+}
+.themed
+  [data-role='body']
+  :global(.ProseMirror)
+  ul[data-type='taskList']
+  input[type='checkbox']:checked {
+  background: var(--muse-color-marker);
+  border-color: var(--muse-color-marker);
+}
+.themed
+  [data-role='body']
+  :global(.ProseMirror)
+  ul[data-type='taskList']
+  input[type='checkbox']::after {
+  background: var(--muse-color-on-marker);
+}
+.themed [data-role='body'] :global(.ProseMirror) pre {
+  border-left-color: var(--muse-color-marker);
+}
+
+@media (max-width: 1100px) {
+  .themed [data-role='sheet'] {
+    padding: 40px 36px 64px;
+  }
+}

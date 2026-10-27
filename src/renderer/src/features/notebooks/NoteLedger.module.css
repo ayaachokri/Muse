@@ -93,6 +93,9 @@
 }
 .meta {
   align-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
   font: 400 var(--ui-text-xs) / 1 var(--ui-font-label);
   letter-spacing: 0.06em;
   color: var(--ui-text-muted);

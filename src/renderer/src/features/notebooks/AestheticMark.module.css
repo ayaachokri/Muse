@@ -1,0 +1,48 @@
+.wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.spine {
+  position: relative;
+  flex: 0 0 auto;
+  width: 9px;
+  height: 20px;
+  overflow: hidden;
+  background: var(--mark-bg);
+  border-radius: 1px 1px 0 0;
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.3),
+    0 1px 0 rgb(0 0 0 / 0.18);
+}
+.spine::before,
+.spine::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 4px;
+}
+.spine::before {
+  top: 0;
+  background: var(--mark-a);
+}
+.spine::after {
+  bottom: 0;
+  background: var(--mark-b);
+}
+/* the aesthetic this page used no longer exists: a hatched, neutral spine */
+.missing {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--ui-surface-sunken) 0 3px,
+    var(--ui-border-strong) 3px 4px
+  );
+}
+.missing::before,
+.missing::after {
+  display: none;
+}
+.label {
+  white-space: nowrap;
+}

@@ -126,3 +126,10 @@ export const TearOutIcon = () => (
     <path d="M4.5 6h11M8 6V4.2h4V6M6 6l.7 10h6.6L14 6M8.4 9v4.4M11.6 9v4.4" />
   </Svg>
 )
+
+/** Three notebook spines on a shelf: the aesthetic picker. */
+export const AppearanceIcon = () => (
+  <Svg>
+    <path d="M3.4 16.6V7.2h3.6v9.4M8.2 16.6V3.6h3.6v13M13 16.6V8.8h3.6v7.8M2.4 17.4h15.2" />
+  </Svg>
+)
