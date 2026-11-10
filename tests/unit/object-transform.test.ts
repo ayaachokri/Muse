@@ -1,0 +1,279 @@
+import { describe, expect, it } from 'vitest'
+import {
+  HANDLE_SIGNS,
+  LIMITS,
+  angleOf,
+  clampZoom,
+  centerOf,
+  move,
+  normalizeAngle,
+  pageHeightFor,
+  pointerToPage,
+  resize,
+  rotateBy,
+  rotateByDrag,
+  rotateVector,
+  rotatedBounds,
+  roundForStorage,
+  screenToPageDelta,
+  type Box,
+  type HandleId,
+  type Point
+} from '../../src/renderer/src/features/objects/transform'
+
+/** Deterministic random numbers, so a failure can be reproduced. */
+function rng(seed: number): () => number {
+  let a = seed
+  return () => {
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+const between = (r: () => number, lo: number, hi: number) => lo + r() * (hi - lo)
+const HANDLES = Object.keys(HANDLE_SIGNS) as HandleId[]
+const ZOOMS = [0.5, 1, 2]
+
+/** Independent of the module: where a point given in the box's frame lands on the page. */
+function world(b: Box, lx: number, ly: number): Point {
+  const t = (b.rotation * Math.PI) / 180
+  const cx = b.x + b.w / 2
+  const cy = b.y + b.h / 2
+  return {
+    x: cx + lx * Math.cos(t) - ly * Math.sin(t),
+    y: cy + lx * Math.sin(t) + ly * Math.cos(t)
+  }
+}
+const near = (a: Point, b: Point) => {
+  expect(a.x).toBeCloseTo(b.x, 6)
+  expect(a.y).toBeCloseTo(b.y, 6)
+}
+const randomBox = (r: () => number): Box => ({
+  x: between(r, 100, 800),
+  y: between(r, 100, 800),
+  w: between(r, 60, 400),
+  h: between(r, 60, 400),
+  rotation: between(r, 0, 360)
+})
+
+describe('angles and vectors', () => {
+  it('rotates clockwise on screen, like CSS', () => {
+    const p = rotateVector({ x: 1, y: 0 }, 90)
+    expect(p.x).toBeCloseTo(0)
+    expect(p.y).toBeCloseTo(1) // east → south (y is down)
+  })
+  it('normalises to [0, 360)', () => {
+    expect(normalizeAngle(-10)).toBe(350)
+    expect(normalizeAngle(370)).toBe(10)
+    expect(normalizeAngle(360)).toBe(0)
+    expect(Object.is(normalizeAngle(-0), 0) || normalizeAngle(-0) === 0).toBe(true)
+  })
+})
+
+describe('zoom', () => {
+  it('turns screen movement into page movement', () => {
+    expect(screenToPageDelta({ x: 100, y: -50 }, 0.5)).toEqual({ x: 200, y: -100 })
+    expect(screenToPageDelta({ x: 100, y: -50 }, 2)).toEqual({ x: 50, y: -25 })
+  })
+  it('maps a pointer through the page origin and zoom', () => {
+    expect(pointerToPage({ x: 300, y: 200 }, { x: 100, y: 100 }, 2)).toEqual({ x: 100, y: 50 })
+  })
+  it('clamps zoom to 50–200% and survives garbage', () => {
+    expect(clampZoom(0.1)).toBe(0.5)
+    expect(clampZoom(9)).toBe(2)
+    expect(clampZoom(Number.NaN)).toBe(1)
+  })
+})
+
+describe('move', () => {
+  it('moves by the page delta and stays inside the limits', () => {
+    const b: Box = { x: 10, y: 10, w: 100, h: 50, rotation: 30 }
+    expect(move(b, { x: 5, y: -3 })).toMatchObject({ x: 15, y: 7, w: 100, h: 50, rotation: 30 })
+    expect(move(b, { x: 1e6, y: -1e6 })).toMatchObject({ x: LIMITS.maxPos, y: LIMITS.minPos })
+  })
+})
+
+describe('resize, unrotated', () => {
+  const b: Box = { x: 100, y: 100, w: 200, h: 100, rotation: 0 }
+  it('east grows to the right and keeps the left edge', () => {
+    expect(resize(b, 'e', { x: 30, y: 99 })).toMatchObject({ x: 100, y: 100, w: 230, h: 100 })
+  })
+  it('west keeps the right edge', () => {
+    const r = resize(b, 'w', { x: -30, y: 0 })
+    expect(r).toMatchObject({ x: 70, w: 230 })
+    expect(r.x + r.w).toBe(300)
+  })
+  it('north-west corner keeps the south-east corner', () => {
+    const r = resize(b, 'nw', { x: -20, y: -10 })
+    expect(r).toMatchObject({ x: 80, y: 90, w: 220, h: 110 })
+  })
+  it('stops at the minimum size instead of flipping', () => {
+    const r = resize(b, 'e', { x: -1000, y: 0 })
+    expect(r.w).toBe(LIMITS.minSize)
+    expect(r.x).toBe(100)
+  })
+})
+
+describe('rotate then resize', () => {
+  it('east handle of a box turned 90° changes width when the pointer moves down', () => {
+    const b: Box = { x: 0, y: 0, w: 100, h: 50, rotation: 90 }
+    const r = resize(b, 'e', { x: 0, y: 20 })
+    expect(r.w).toBeCloseTo(120)
+    expect(r.h).toBeCloseTo(50)
+    expect(r.x).toBeCloseTo(-10)
+    expect(r.y).toBeCloseTo(10)
+    // the west edge, which is the fixed side, did not move on the page
+    near(world(r, -r.w / 2, 0), world(b, -b.w / 2, 0))
+  })
+
+  it('keeps the opposite corner or edge fixed for every handle, angle and zoom', () => {
+    const r = rng(1234)
+    for (let i = 0; i < 600; i++) {
+      const b = randomBox(r)
+      const handle = HANDLES[i % HANDLES.length] as HandleId
+      const { sx, sy } = HANDLE_SIGNS[handle]
+      const zoom = ZOOMS[i % ZOOMS.length] as number
+      // The pointer moves on screen; MUSE converts it before calling resize.
+      const screen = { x: between(r, -80, 80) * zoom, y: between(r, -80, 80) * zoom }
+      const out = resize(b, handle, screenToPageDelta(screen, zoom))
+      near(
+        world(out, -sx * (out.w / 2), -sy * (out.h / 2)),
+        world(b, -sx * (b.w / 2), -sy * (b.h / 2))
+      )
+      expect(out.rotation).toBeCloseTo(b.rotation, 9)
+    }
+  })
+
+  it('gives the same result at 50%, 100% and 200% for the same movement on the page', () => {
+    const b: Box = { x: 300, y: 200, w: 160, h: 120, rotation: 37 }
+    const page = { x: 24, y: -18 }
+    const results = ZOOMS.map((z) =>
+      resize(b, 'se', screenToPageDelta({ x: page.x * z, y: page.y * z }, z))
+    )
+    for (const r of results) {
+      expect(r.w).toBeCloseTo((results[0] as Box).w, 9)
+      expect(r.x).toBeCloseTo((results[0] as Box).x, 9)
+      expect(r.y).toBeCloseTo((results[0] as Box).y, 9)
+    }
+  })
+
+  it('the size change equals the pointer movement along the handle’s own axis', () => {
+    const r = rng(99)
+    for (let i = 0; i < 200; i++) {
+      const b = randomBox(r)
+      const d = { x: between(r, -50, 50), y: between(r, -50, 50) }
+      const out = resize(b, 'e', d)
+      const along =
+        d.x * Math.cos((b.rotation * Math.PI) / 180) + d.y * Math.sin((b.rotation * Math.PI) / 180)
+      expect(out.w - b.w).toBeCloseTo(along, 6)
+      expect(out.h).toBeCloseTo(b.h, 9)
+    }
+  })
+})
+
+describe('resize options', () => {
+  it('keeps proportions for every handle when asked', () => {
+    const r = rng(7)
+    for (let i = 0; i < 300; i++) {
+      const b = randomBox(r)
+      const handle = HANDLES[i % HANDLES.length] as HandleId
+      const out = resize(
+        b,
+        handle,
+        { x: between(r, -90, 90), y: between(r, -90, 90) },
+        { keepAspect: true }
+      )
+      expect(out.w / out.h).toBeCloseTo(b.w / b.h, 6)
+      const { sx, sy } = HANDLE_SIGNS[handle]
+      near(
+        world(out, -sx * (out.w / 2), -sy * (out.h / 2)),
+        world(b, -sx * (b.w / 2), -sy * (b.h / 2))
+      )
+    }
+  })
+
+  it('keeps proportions at the minimum size', () => {
+    const b: Box = { x: 0, y: 0, w: 400, h: 100, rotation: 0 }
+    const out = resize(b, 'se', { x: -5000, y: -5000 }, { keepAspect: true })
+    expect(out.h).toBeGreaterThanOrEqual(LIMITS.minSize)
+    expect(out.w / out.h).toBeCloseTo(4, 6)
+  })
+
+  it('grows about the centre with fromCenter', () => {
+    const r = rng(21)
+    for (let i = 0; i < 100; i++) {
+      const b = randomBox(r)
+      const out = resize(
+        b,
+        HANDLES[i % 8] as HandleId,
+        { x: between(r, -40, 40), y: between(r, -40, 40) },
+        { fromCenter: true }
+      )
+      near(centerOf(out), centerOf(b))
+    }
+  })
+})
+
+describe('rotate by dragging', () => {
+  const b: Box = { x: 100, y: 100, w: 100, h: 100, rotation: 0 } // centre (150, 150)
+  it('turns by the angle the pointer sweeps around the centre', () => {
+    const out = rotateByDrag(b, { x: 250, y: 150 }, { x: 150, y: 250 }) // east → south
+    expect(out.rotation).toBeCloseTo(90)
+  })
+  it('adds to the starting rotation and wraps', () => {
+    const start = { ...b, rotation: 350 }
+    const out = rotateByDrag(start, { x: 250, y: 150 }, { x: 250, y: 170 })
+    // 350° + atan(20 / 100) ≈ 11.31° = 361.31° → wraps to 1.31°
+    expect(out.rotation).toBeCloseTo(1.31, 2)
+  })
+  it('snaps to 15° steps', () => {
+    const out = rotateByDrag(b, { x: 250, y: 150 }, { x: 250, y: 175 }, { snap: true })
+    expect(out.rotation % 15).toBe(0)
+  })
+  it('does not depend on zoom', () => {
+    const origin = { x: 40, y: 60 }
+    const results = ZOOMS.map((z) => {
+      const toScreen = (p: Point): Point => ({ x: p.x * z + origin.x, y: p.y * z + origin.y })
+      const s0 = toScreen({ x: 250, y: 150 })
+      const s1 = toScreen({ x: 190, y: 260 })
+      return rotateByDrag(b, pointerToPage(s0, origin, z), pointerToPage(s1, origin, z)).rotation
+    })
+    expect(results[1]).toBeCloseTo(results[0] as number, 9)
+    expect(results[2]).toBeCloseTo(results[0] as number, 9)
+  })
+  it('keeps position and size, and keyboard rotation wraps', () => {
+    const out = rotateBy(b, -20)
+    expect(out).toMatchObject({ x: 100, y: 100, w: 100, h: 100, rotation: 340 })
+    expect(angleOf({ x: 0, y: 0 }, { x: 0, y: 5 })).toBeCloseTo(90)
+  })
+  it('a rotated box can then be resized from the new angle (rotate, resize, rotate back)', () => {
+    const turned = rotateBy({ x: 50, y: 50, w: 100, h: 40, rotation: 0 }, 45)
+    const grown = resize(turned, 'se', { x: 30, y: 30 })
+    near(world(grown, -grown.w / 2, -grown.h / 2), world(turned, -turned.w / 2, -turned.h / 2))
+    expect(rotateBy(grown, -45).rotation).toBe(0)
+  })
+})
+
+describe('bounds and page height', () => {
+  it('bounds of a box turned 90° swap width and height around the centre', () => {
+    const r = rotatedBounds({ x: 0, y: 0, w: 100, h: 50, rotation: 90 })
+    expect(r.x).toBeCloseTo(25)
+    expect(r.y).toBeCloseTo(-25)
+    expect(r.w).toBeCloseTo(50)
+    expect(r.h).toBeCloseTo(100)
+  })
+  it('the page grows to cover the lowest object plus a margin', () => {
+    const boxes: Box[] = [{ x: 0, y: 1500, w: 100, h: 100, rotation: 0 }]
+    expect(pageHeightFor(boxes, 900, 1100)).toBe(1680)
+    expect(pageHeightFor([], 900, 1100)).toBe(1100)
+    expect(pageHeightFor([], 1400, 1100)).toBe(1400)
+  })
+})
+
+describe('storage precision', () => {
+  it('rounds to 0.01 once and keeps rotation in range', () => {
+    const out = roundForStorage({ x: 10.123456, y: 0.005, w: 99.999, h: 8, rotation: 359.999 })
+    expect(out).toEqual({ x: 10.12, y: 0.01, w: 100, h: 8, rotation: 0 })
+  })
+})
