@@ -29,6 +29,7 @@ export const DEFAULT_NOTE_STYLE: NoteStyle = { themeId: PLAIN_THEME_ID, override
 const THEME_ID = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,99}$/
 const HEX_COLOR = /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/
 const CQW_LENGTH = /^(\d{1,3}(?:\.\d{1,3})?)cqw$/
+const EM_LENGTH = /^(-?\d{1,2}(?:\.\d{1,3})?)em$/
 const PLAIN_NUMBER = /^\d{1,4}(?:\.\d{1,3})?$/
 
 export const MAX_STYLE_BYTES = 64 * 1024
@@ -56,7 +57,7 @@ export function validateOverride(path: string, value: unknown): string | null {
     case 'color':
       return HEX_COLOR.test(value) ? null : `${def.label}: use a hex colour such as #a1b2c3`
     case 'length': {
-      const m = CQW_LENGTH.exec(value)
+      const m = (spec.unit === 'em' ? EM_LENGTH : CQW_LENGTH).exec(value)
       const n = m ? parseFloat(m[1] as string) : NaN
       if (!m || !Number.isFinite(n)) return `${def.label}: not a valid size`
       return n >= spec.min && n <= spec.max ? null : `${def.label}: out of range`

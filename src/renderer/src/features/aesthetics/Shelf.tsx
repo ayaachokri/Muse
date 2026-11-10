@@ -16,6 +16,7 @@ export function Shelf({
   selectedId,
   plannedCount,
   onSelect,
+  favorites,
   compact = false
 }: {
   items: readonly AestheticPreset[]
@@ -23,6 +24,8 @@ export function Shelf({
   selectedId: string
   plannedCount: number
   onSelect: (id: string) => void
+  /** Ids with a ribbon hanging from the spine. */
+  favorites?: ReadonlySet<string>
   /** A smaller shelf that fits a page-width panel (used when choosing a note's aesthetic). */
   compact?: boolean
 }) {
@@ -53,6 +56,7 @@ export function Shelf({
         {items.map((a, i) => {
           const t = resolveTokens(a.tokens)
           const selected = a.id === selectedId
+          const favorite = favorites?.has(a.id) ?? false
           const size = Math.round(15 * fontFactor(t['font.h1.family'] ?? ''))
           const style = {
             ...toCssVars(t),
@@ -70,7 +74,7 @@ export function Shelf({
               id={tabId(a.id)}
               aria-selected={selected}
               aria-controls={panelId}
-              aria-label={a.name}
+              aria-label={favorite ? `${a.name}, favorite` : a.name}
               tabIndex={selected || (!hasSelection && i === 0) ? 0 : -1}
               className={styles.spine}
               style={style}
@@ -84,6 +88,7 @@ export function Shelf({
                 {a.spineLabel}
               </span>
               <span className={styles.crest} aria-hidden="true" />
+              {favorite && <span className={styles.ribbon} aria-hidden="true" />}
             </button>
           )
         })}

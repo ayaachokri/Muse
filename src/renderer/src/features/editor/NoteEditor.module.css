@@ -1,5 +1,5 @@
 .stage {
-  max-width: 820px;
+  max-width: var(--page-width, 820px);
   margin: 0 auto;
 }
 

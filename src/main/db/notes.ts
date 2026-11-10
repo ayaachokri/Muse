@@ -3,7 +3,6 @@ import type { Db } from './connection'
 import { IpcException } from '@shared/ipc/result'
 import {
   DEFAULT_NOTE_LAYOUT,
-  DEFAULT_NOTE_STYLE,
   NOTE_CONTENT_MAX_BYTES,
   type Note,
   type NoteDeleteResponse,
@@ -13,7 +12,13 @@ import {
   type NoteSummary
 } from '@shared/model/notes'
 import { EMPTY_NOTE_DOC, summarizeNoteDoc } from '@shared/model/noteDoc'
-import { MAX_STYLE_BYTES, parseStoredStyle } from '@shared/model/noteStyle'
+import { parseStoredLayout } from '@shared/model/noteLayout'
+import {
+  DEFAULT_NOTE_STYLE,
+  MAX_STYLE_BYTES,
+  parseStoredStyle,
+  type NoteStyle
+} from '@shared/model/noteStyle'
 
 /**
  * Everything the app does to the `notes` table. Writes that touch several tables run inside one
@@ -36,6 +41,7 @@ interface SummaryRow {
 
 interface NoteRow extends SummaryRow {
   content_json: string
+  layout_json: string
   revision: number
 }
 
@@ -86,7 +92,7 @@ export function listNotes(
 export function getNote(db: Db, id: string): Note {
   const row = db
     .prepare(
-      `SELECT ${SUMMARY_COLUMNS}, content_json, revision FROM notes WHERE id = ? AND deleted_at IS NULL`
+      `SELECT ${SUMMARY_COLUMNS}, content_json, layout_json, revision FROM notes WHERE id = ? AND deleted_at IS NULL`
     )
     .get(id) as NoteRow | undefined
   if (!row) throw notFound()
@@ -103,11 +109,17 @@ export function getNote(db: Db, id: string): Note {
     ...toSummary(row),
     content: content as Note['content'],
     style,
+    layout: parseStoredLayout(row.layout_json).layout,
     revision: row.revision
   }
 }
 
-export function createNote(db: Db, title: string | undefined, now: number = Date.now()): Note {
+export function createNote(
+  db: Db,
+  title: string | undefined,
+  now: number = Date.now(),
+  style: NoteStyle = DEFAULT_NOTE_STYLE
+): Note {
   const id = randomUUID()
   const cleanTitle = (title ?? '').trim()
   const contentJson = JSON.stringify(EMPTY_NOTE_DOC)
@@ -123,7 +135,7 @@ export function createNote(db: Db, title: string | undefined, now: number = Date
         id,
         cleanTitle,
         contentJson,
-        JSON.stringify(DEFAULT_NOTE_STYLE),
+        JSON.stringify(style),
         JSON.stringify(DEFAULT_NOTE_LAYOUT),
         now,
         now
@@ -149,11 +161,20 @@ export function saveNote(db: Db, req: NoteSaveRequest, now: number = Date.now())
   const { plainText, excerpt, wordCount } = summarizeNoteDoc(req.content)
 
   const save = db.transaction((): NoteSaveResult => {
+    // A new width is merged into the stored geometry, so the other fields are kept as they were.
+    let layoutJson: string | null = null
+    if (req.layout !== undefined) {
+      const stored = db.prepare('SELECT layout_json FROM notes WHERE id = ?').get(req.id) as
+        { layout_json: string } | undefined
+      const current = parseStoredLayout(stored?.layout_json ?? '{}').layout
+      layoutJson = JSON.stringify({ ...current, width: req.layout.width })
+    }
     const info = db
       .prepare(
         `UPDATE notes
             SET title = ?, content_json = ?, plain_text = ?, excerpt = ?, word_count = ?,
                 style_json = COALESCE(?, style_json),
+                layout_json = COALESCE(?, layout_json),
                 revision = revision + 1, updated_at = ?
           WHERE id = ? AND deleted_at IS NULL AND revision = ?`
       )
@@ -164,6 +185,7 @@ export function saveNote(db: Db, req: NoteSaveRequest, now: number = Date.now())
         excerpt,
         wordCount,
         styleJson,
+        layoutJson,
         now,
         req.id,
         req.expectedRevision

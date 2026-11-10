@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { validateNoteDoc, type NoteDoc } from './noteDoc'
+import { NoteLayoutInputSchema, NoteLayoutOutputSchema } from './noteLayout'
 import { NoteStyleInputSchema, NoteStyleOutputSchema } from './noteStyle'
 
 /** Limits from docs/DATA_MODEL.md §11 (enforced in the main process). */
@@ -8,8 +9,8 @@ export const NOTE_CONTENT_MAX_BYTES = 10 * 1024 * 1024
 
 /** Starting look of a new note: no aesthetic chosen (MUSE's plain paper). See noteStyle.ts. */
 export { DEFAULT_NOTE_STYLE } from './noteStyle'
-/** Page geometry defaults from docs/DATA_MODEL.md §3. */
-export const DEFAULT_NOTE_LAYOUT = { width: 820, minHeight: 1100, showGrid: false } as const
+/** Page geometry defaults (docs/DATA_MODEL.md §3). See noteLayout.ts. */
+export { DEFAULT_NOTE_LAYOUT } from './noteLayout'
 
 const NoteIdSchema = z.uuid()
 
@@ -50,6 +51,8 @@ export const NoteSchema = NoteSummarySchema.extend({
   content: NoteDocOutputSchema,
   /** The page's appearance, kept apart from its content. */
   style: NoteStyleOutputSchema,
+  /** The page's geometry (its width, for now). */
+  layout: NoteLayoutOutputSchema,
   /** Bumped on every save; the editor sends it back so a stale save is detected, not silently applied. */
   revision: z.number().int().positive()
 })
@@ -65,7 +68,11 @@ export type NotesListResponse = z.infer<typeof NotesListResponseSchema>
 export const NoteGetRequestSchema = z.strictObject({ id: NoteIdSchema })
 export type NoteGetRequest = z.infer<typeof NoteGetRequestSchema>
 
-export const NoteCreateRequestSchema = z.strictObject({ title: NoteTitleSchema.optional() })
+export const NoteCreateRequestSchema = z.strictObject({
+  title: NoteTitleSchema.optional(),
+  /** Start the page in an aesthetic (e.g. from the gallery). Left out = plain paper. */
+  style: NoteStyleInputSchema.optional()
+})
 export type NoteCreateRequest = z.infer<typeof NoteCreateRequestSchema>
 
 export const NoteSaveRequestSchema = z.strictObject({
@@ -74,7 +81,9 @@ export const NoteSaveRequestSchema = z.strictObject({
   title: NoteTitleSchema,
   content: NoteDocInputSchema,
   /** Left out = appearance unchanged. When present it replaces the stored style. */
-  style: NoteStyleInputSchema.optional()
+  style: NoteStyleInputSchema.optional(),
+  /** Left out = unchanged. */
+  layout: NoteLayoutInputSchema.optional()
 })
 export type NoteSaveRequest = z.infer<typeof NoteSaveRequestSchema>
 

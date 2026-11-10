@@ -18,8 +18,11 @@ export type TokenType = 'color' | 'length' | 'font' | 'number' | 'enum' | 'shado
 /** How a user may change a token. `readonly` tokens are set by presets only (for now). */
 export type TokenSpec =
   | { kind: 'color' }
-  /** A length in `cqw`: 1cqw is 1% of the preview width, rendered as 4px on a real page. */
-  | { kind: 'length'; unit: 'cqw'; min: number; max: number; step: number }
+  /**
+   * A length. `cqw`: 1cqw is 1% of the preview width, drawn as 4px on a real page.
+   * `em`: relative to the text it applies to (letter spacing, paragraph gaps).
+   */
+  | { kind: 'length'; unit: 'cqw' | 'em'; min: number; max: number; step: number }
   | { kind: 'number'; min: number; max: number; step: number }
   /** One of FONT_CHOICES, by exact stack. */
   | { kind: 'font' }
@@ -152,6 +155,10 @@ export const PATTERN_OPTIONS = [
 
 export const FRAME_OPTIONS = ['none', 'hairline', 'double', 'dashed', 'pixel'] as const
 
+export const SHADOW_OPTIONS = ['none', 'soft', 'lifted', 'hard'] as const
+
+export const CHECKBOX_OPTIONS = ['square', 'round'] as const
+
 export const DIVIDER_OPTIONS = ['thin', 'dashed', 'mono', 'ornament', 'brush', 'pixel'] as const
 
 /** Bullet glyphs, written as CSS strings (the form presets use). */
@@ -253,7 +260,111 @@ export const TOKEN_CATALOG: readonly TokenDef[] = [
     label: 'Label font',
     spec: { kind: 'font' }
   },
+  {
+    path: 'font.h1.style',
+    type: 'enum',
+    default: 'normal',
+    group: 'Typography',
+    label: 'Heading style',
+    spec: { kind: 'enum', options: ['normal', 'italic'] }
+  },
+  {
+    path: 'font.h1.tracking',
+    type: 'length',
+    default: '0em',
+    group: 'Typography',
+    label: 'Heading letter spacing',
+    spec: { kind: 'length', unit: 'em', min: -0.05, max: 0.25, step: 0.005 }
+  },
+  {
+    path: 'font.scale.h1',
+    type: 'number',
+    default: '0.8',
+    group: 'Typography',
+    label: 'Heading 1 size (of the title)',
+    spec: { kind: 'number', min: 0.5, max: 1.1, step: 0.02 }
+  },
+  {
+    path: 'font.scale.h2',
+    type: 'number',
+    default: '0.64',
+    group: 'Typography',
+    label: 'Heading 2 size (of the title)',
+    spec: { kind: 'number', min: 0.4, max: 1, step: 0.02 }
+  },
+  {
+    path: 'font.scale.h3',
+    type: 'number',
+    default: '0.5',
+    group: 'Typography',
+    label: 'Heading 3 size (of the title)',
+    spec: { kind: 'number', min: 0.3, max: 0.9, step: 0.02 }
+  },
+  {
+    path: 'font.body.weight',
+    type: 'number',
+    default: '400',
+    group: 'Typography',
+    label: 'Body weight',
+    spec: { kind: 'number', min: 300, max: 700, step: 100 }
+  },
+  {
+    path: 'font.body.line',
+    type: 'number',
+    default: '1.7',
+    group: 'Typography',
+    label: 'Line height',
+    spec: { kind: 'number', min: 1.3, max: 2.2, step: 0.05 }
+  },
+  {
+    path: 'font.body.tracking',
+    type: 'length',
+    default: '0em',
+    group: 'Typography',
+    label: 'Letter spacing',
+    spec: { kind: 'length', unit: 'em', min: -0.03, max: 0.12, step: 0.005 }
+  },
+  {
+    path: 'font.body.gap',
+    type: 'length',
+    default: '0.85em',
+    group: 'Typography',
+    label: 'Space between paragraphs',
+    spec: { kind: 'length', unit: 'em', min: 0.3, max: 1.6, step: 0.05 }
+  },
+  {
+    path: 'font.code.family',
+    type: 'font',
+    default: "'JetBrains Mono', Consolas, monospace",
+    group: 'Typography',
+    label: 'Code font',
+    spec: { kind: 'font' }
+  },
   // Page
+  {
+    path: 'page.padding-x',
+    type: 'length',
+    default: '16cqw',
+    group: 'Page',
+    label: 'Side margins',
+    spec: { kind: 'length', unit: 'cqw', min: 6, max: 26, step: 0.5 }
+  },
+  {
+    path: 'page.padding-y',
+    type: 'length',
+    default: '14cqw',
+    group: 'Page',
+    label: 'Top margin',
+    spec: { kind: 'length', unit: 'cqw', min: 5, max: 22, step: 0.5 }
+  },
+  {
+    path: 'page.shadow',
+    type: 'enum',
+    default: 'soft',
+    group: 'Page',
+    label: 'Page shadow',
+    spec: { kind: 'enum', options: SHADOW_OPTIONS }
+  },
   {
     path: 'page.radius',
     type: 'length',
@@ -295,6 +406,14 @@ export const TOKEN_CATALOG: readonly TokenDef[] = [
     label: 'Bullet',
     spec: { kind: 'enum', options: BULLET_OPTIONS }
   },
+  {
+    path: 'decor.checkbox',
+    type: 'enum',
+    default: 'square',
+    group: 'Decoration',
+    label: 'Checkboxes',
+    spec: { kind: 'enum', options: CHECKBOX_OPTIONS }
+  },
   // Objects
   colorToken('object.sticky.bg', '#ffe680', 'Sticky note'),
   colorToken('object.sticky.text', '#25222a', 'Sticky text'),
@@ -308,6 +427,19 @@ export const TOKEN_CATALOG: readonly TokenDef[] = [
   }
 ]
 
+/**
+ * Colours that are DERIVED when unset (computed from other colours so text stays readable) and
+ * that a person may choose to set by hand. They have no default and presets never define them,
+ * so they live apart from TOKEN_CATALOG (whose entries all resolve to a default).
+ */
+export type OverrideOnlyDef = Omit<TokenDef, 'default'>
+
+export const OVERRIDE_ONLY_TOKENS: readonly OverrideOnlyDef[] = [
+  { path: 'color.link', type: 'color', group: 'Color', label: 'Links', spec: color },
+  { path: 'color.selection', type: 'color', group: 'Color', label: 'Selection', spec: color },
+  { path: 'color.code-bg', type: 'color', group: 'Color', label: 'Code background', spec: color }
+]
+
 export const CATALOG_PATHS: ReadonlySet<string> = new Set(TOKEN_CATALOG.map((t) => t.path))
 
 /** Fallback values for every token. Lowest layer of the cascade. */
@@ -315,9 +447,13 @@ export const TOKEN_DEFAULTS: Readonly<Record<string, string>> = Object.fromEntri
   TOKEN_CATALOG.map((t) => [t.path, t.default])
 )
 
-export const isKnownToken = (path: string): boolean => CATALOG_PATHS.has(path)
+const OVERRIDE_ONLY_PATHS: ReadonlySet<string> = new Set(OVERRIDE_ONLY_TOKENS.map((t) => t.path))
 
-export const getTokenDef = (path: string): TokenDef | undefined =>
-  TOKEN_CATALOG.find((t) => t.path === path)
+/** A token a note's style may carry: any catalog token, or an override-only colour. */
+export const isKnownToken = (path: string): boolean =>
+  CATALOG_PATHS.has(path) || OVERRIDE_ONLY_PATHS.has(path)
+
+export const getTokenDef = (path: string): TokenDef | OverrideOnlyDef | undefined =>
+  TOKEN_CATALOG.find((t) => t.path === path) ?? OVERRIDE_ONLY_TOKENS.find((t) => t.path === path)
 
 export type { TokenMap }

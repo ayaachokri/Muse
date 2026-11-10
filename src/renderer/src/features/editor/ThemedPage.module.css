@@ -28,9 +28,10 @@
   --page-font: var(--muse-font-body-family);
   --page-heading-font: var(--muse-font-h1-family);
   --page-size: var(--muse-font-body-size);
-  --page-leading: 1.7;
+  --page-leading: var(--muse-font-body-line);
 
-  padding: 56px 64px 80px;
+  padding: var(--muse-page-padding-y) var(--muse-page-padding-x)
+    calc(var(--muse-page-padding-y) * 1.4);
   color: var(--muse-color-text);
   background-color: var(--muse-color-page-bg);
   background-image: none;
@@ -52,7 +53,23 @@
 }
 .themed [data-role='sheet'] ::selection {
   color: inherit;
-  background: color-mix(in srgb, var(--muse-color-marker) 40%, transparent);
+  background: var(--muse-color-selection);
+}
+
+/* ───────── shadow (page.shadow) ───────── */
+.themed [data-role='sheet'][data-shadow='none'],
+.themed [data-role='sheet'][data-shadow='none']:focus-within {
+  box-shadow: none;
+}
+.themed [data-role='sheet'][data-shadow='lifted'],
+.themed [data-role='sheet'][data-shadow='lifted']:focus-within {
+  box-shadow:
+    0 2px 4px rgb(0 0 0 / 0.2),
+    0 30px 50px -22px rgb(0 0 0 / 0.65);
+}
+.themed [data-role='sheet'][data-shadow='hard'],
+.themed [data-role='sheet'][data-shadow='hard']:focus-within {
+  box-shadow: 7px 7px 0 color-mix(in srgb, var(--muse-color-text) 38%, transparent);
 }
 
 /* ───────── patterns (page.pattern) ───────── */
@@ -198,7 +215,8 @@
   font-size: var(--muse-font-h1-size);
   font-weight: var(--muse-font-h1-weight);
   line-height: var(--muse-font-h1-line);
-  letter-spacing: 0;
+  font-style: var(--muse-font-h1-style);
+  letter-spacing: var(--muse-font-h1-tracking);
   color: var(--muse-color-heading);
   border-bottom: 0;
 }
@@ -275,25 +293,34 @@
 }
 
 /* ───────── the writing ───────── */
+.themed [data-role='body'] {
+  font-weight: var(--muse-font-body-weight);
+  letter-spacing: var(--muse-font-body-tracking);
+}
 .themed [data-role='body'] :global(.ProseMirror) {
   caret-color: var(--muse-color-marker);
+}
+.themed [data-role='body'] :global(.ProseMirror) p {
+  margin-bottom: var(--muse-font-body-gap);
 }
 .themed [data-role='body'] :global(.ProseMirror) h1,
 .themed [data-role='body'] :global(.ProseMirror) h2,
 .themed [data-role='body'] :global(.ProseMirror) h3 {
   font-weight: var(--muse-font-h1-weight);
   line-height: var(--muse-font-h1-line);
+  font-style: var(--muse-font-h1-style);
+  letter-spacing: var(--muse-font-h1-tracking);
   font-variation-settings: normal;
 }
 /* Headings follow the title's size, so a big-lettered aesthetic stays big all the way down. */
 .themed [data-role='body'] :global(.ProseMirror) h1 {
-  font-size: max(11px, calc(var(--muse-font-h1-size) * 0.8));
+  font-size: max(11px, calc(var(--muse-font-h1-size) * var(--muse-font-scale-h1)));
 }
 .themed [data-role='body'] :global(.ProseMirror) h2 {
-  font-size: max(11px, calc(var(--muse-font-h1-size) * 0.64));
+  font-size: max(11px, calc(var(--muse-font-h1-size) * var(--muse-font-scale-h2)));
 }
 .themed [data-role='body'] :global(.ProseMirror) h3 {
-  font-size: max(11px, calc(var(--muse-font-h1-size) * 0.5));
+  font-size: max(11px, calc(var(--muse-font-h1-size) * var(--muse-font-scale-h3)));
 }
 /* the aesthetic's own bullet glyph */
 .themed [data-role='body'] :global(.ProseMirror) ul:not([data-type='taskList']) > li::marker {
@@ -329,6 +356,28 @@
 }
 .themed [data-role='body'] :global(.ProseMirror) pre {
   border-left-color: var(--muse-color-marker);
+}
+
+.themed [data-role='body'] :global(.ProseMirror) pre,
+.themed [data-role='body'] :global(.ProseMirror) pre code {
+  font-family: var(--muse-font-code-family);
+}
+/* round checkboxes (decor.checkbox) */
+.themed
+  [data-role='sheet'][data-checkbox='round']
+  [data-role='body']
+  :global(.ProseMirror)
+  ul[data-type='taskList']
+  input[type='checkbox'] {
+  border-radius: 50%;
+}
+.themed
+  [data-role='sheet'][data-checkbox='round']
+  [data-role='body']
+  :global(.ProseMirror)
+  ul[data-type='taskList']
+  input[type='checkbox']::after {
+  clip-path: circle(46%);
 }
 
 @media (max-width: 1100px) {

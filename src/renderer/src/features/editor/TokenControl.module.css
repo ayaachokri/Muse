@@ -1,0 +1,198 @@
+/* One ruled row per property, like a line in a ledger. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22px;
+  grid-template-areas:
+    'label reset'
+    'control control'
+    'note note';
+  align-items: center;
+  row-gap: 3px;
+  padding: 6px 0 7px;
+  border-bottom: 1px dotted var(--ui-border-strong);
+}
+.row:last-child {
+  border-bottom: 0;
+}
+.label {
+  grid-area: label;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font: 700 0.625rem / 1.25 var(--ui-font-label);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+}
+/* a small ink dot: this one is yours, not the aesthetic's */
+.dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ui-accent);
+}
+.control {
+  grid-area: control;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.reset,
+.resetSlot {
+  grid-area: reset;
+  width: 22px;
+  height: 22px;
+}
+.reset {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--ui-accent-strong);
+  background: transparent;
+  border: 1.5px solid transparent;
+  border-radius: var(--ui-radius-xs);
+  cursor: pointer;
+}
+.reset:hover {
+  background: var(--ui-surface-raised);
+  border-color: var(--ui-border-strong);
+}
+.note {
+  grid-area: note;
+  margin: 1px 0 0;
+  font: 400 0.6875rem / 1.3 var(--ui-font-label);
+  color: var(--ui-text-muted);
+}
+/* the words carry the meaning; the marker is only a second cue */
+.note[data-level='low'] {
+  color: var(--ui-danger);
+  font-weight: 700;
+}
+.note[data-level='large'] {
+  color: var(--ui-warning);
+  font-weight: 700;
+}
+
+/* ───────── sliders: a thin rule with a square, letterpress thumb ───────── */
+.range {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 20px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+.range::-webkit-slider-runnable-track {
+  height: 4px;
+  background: color-mix(in srgb, var(--ui-text) 28%, transparent);
+  border-radius: 2px;
+}
+.range::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5.5px;
+  background: var(--ui-surface-raised);
+  border: 1.5px solid var(--ui-text);
+  border-radius: 2px;
+  box-shadow: 0 2px 0 var(--ui-text);
+}
+[data-customized='true'] .range::-webkit-slider-thumb {
+  background: var(--ui-accent);
+  border-color: var(--ui-accent-strong);
+  box-shadow: 0 2px 0 var(--ui-accent-strong);
+}
+.out {
+  flex: 0 0 3.6em;
+  text-align: right;
+  font: 700 0.6875rem / 1 var(--ui-font-label);
+  color: var(--ui-text);
+}
+
+.select,
+.hex {
+  min-width: 0;
+  padding: 5px 7px;
+  font: 400 var(--ui-text-sm) / 1.2 var(--ui-font-body);
+  color: var(--ui-text);
+  background: var(--ui-surface-raised);
+  border: 1.5px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-xs);
+}
+.select {
+  flex: 1 1 auto;
+  text-transform: none;
+}
+.hex {
+  width: 5.6em;
+  font-family: var(--ui-font-label);
+  text-transform: lowercase;
+}
+.hex[aria-invalid='true'] {
+  border-color: var(--ui-danger);
+}
+.color {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  background: transparent;
+  border: 1.5px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-xs);
+  cursor: pointer;
+}
+.swatches {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.swatch {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 1px solid rgb(0 0 0 / 0.35);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.swatch:hover {
+  transform: translateY(-1px);
+}
+
+/* choices: pressed keys, like the type tray */
+.segmented,
+.glyphs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.seg,
+.glyph {
+  padding: 4px 8px;
+  font: 700 0.6875rem / 1 var(--ui-font-label);
+  text-transform: capitalize;
+  color: var(--ui-text);
+  background: var(--ui-surface-raised);
+  border: 1.5px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-xs);
+  box-shadow: 0 2px 0 var(--ui-border-strong);
+  cursor: pointer;
+}
+.glyph {
+  min-width: 28px;
+  font-size: 0.9rem;
+  text-transform: none;
+}
+.seg[aria-pressed='true'],
+.glyph[aria-pressed='true'] {
+  color: var(--ui-accent-contrast);
+  background: var(--ui-accent);
+  border-color: var(--ui-accent-strong);
+  transform: translateY(2px);
+  box-shadow: none;
+}

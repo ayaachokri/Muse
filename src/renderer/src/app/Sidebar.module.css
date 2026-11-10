@@ -130,7 +130,8 @@
   min-width: 20px;
   font: 700 0.6875rem / 1 var(--ui-font-label);
   letter-spacing: 0.04em;
-  opacity: 0.75;
+  /* quieter than the label, but still 4.5:1 on the rail (0.75 measured 3.67:1 in Paper) */
+  opacity: 0.95;
 }
 
 /* the open tab becomes part of the page */

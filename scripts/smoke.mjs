@@ -114,9 +114,9 @@ try {
     )) === true
   )
   check(
-    'window.muse exposes only {app, db, notes, settings, window}',
+    'window.muse exposes only {app, db, notes, settings, themes, window}',
     JSON.stringify(await page.evaluate('Object.keys(window.muse).sort()')) ===
-      '["app","db","notes","settings","window"]'
+      '["app","db","notes","settings","themes","window"]'
   )
   check(
     'custom title bar: the page provides a window-drag strip',
@@ -184,6 +184,12 @@ try {
     /what will you create/i.test(
       await page.evaluate(`document.querySelector('main h1')?.innerText ?? ''`)
     )
+  )
+  check(
+    'Home roadmap matches the project: Phases 1–4 done, Phase 5 next up',
+    (await bodyHas('Phase 5 · next up')) === true &&
+      (await bodyHas('Phase 3 · next up')) === false &&
+      (await page.evaluate(`document.querySelectorAll('li[data-state="done"]').length`)) === 4
   )
   check(
     'sidebar → Notebooks (a fresh notebook invites its first page)',
@@ -345,6 +351,350 @@ try {
       (await call(deskVar)) === previewBg && !(await call(statusText)).includes('Unsaved')
     )
 
+    // Phase 4 · Batch 3: the customization panel, live, on the open page
+    const rowIn = (label) =>
+      `[...document.querySelectorAll('section[aria-label="Customize this page"] label')].find((l) => l.textContent.trim().toLowerCase().startsWith(${JSON.stringify(label.toLowerCase())}))?.parentElement`
+    const setVal = (sel, v, ev) =>
+      `(() => { const el = ${sel}; const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event(${JSON.stringify(ev)}, { bubbles: true })) })()`
+    await call(
+      `document.querySelector('button[aria-label="Choose this page’s aesthetic"]')?.click()`
+    )
+    await sleep(250)
+    await call(
+      `[...document.querySelectorAll('section button')].find((b) => b.textContent.trim() === 'Customize').click()`
+    )
+    await sleep(300)
+    await call(setVal(`${rowIn('Body size')}.querySelector('input[type=range]')`, '5.6', 'input'))
+    await sleep(250)
+    await call(
+      `[...document.querySelectorAll('[aria-label="What to change"] button')].find((b) => b.textContent === 'Page').click()`
+    )
+    await sleep(250)
+    await call(
+      `[...${rowIn('Page shadow')}.querySelectorAll('button')].find((b) => b.textContent === 'lifted').click()`
+    )
+    await sleep(250)
+    check(
+      'customize: a slider and a choice change the live page (size, shadow) and mark it unsaved',
+      (await call(
+        `getComputedStyle(document.querySelector('[data-role=body] .ProseMirror p')).fontSize`
+      )) === '22.4px' &&
+        (await call(`document.querySelector('[data-role=sheet]').dataset.shadow`)) === 'lifted' &&
+        (await call(statusText)).includes('Unsaved changes')
+    )
+    await call(`window.__resetRow = 0`)
+    await call(
+      `${rowIn('Page shadow')}.querySelector('button[aria-label="Reset Page shadow"]').click()`
+    )
+    await sleep(250)
+    check(
+      'customize: resetting one property leaves the others (shadow back to soft, size kept)',
+      (await call(`document.querySelector('[data-role=sheet]').dataset.shadow`)) === 'soft' &&
+        (await call(
+          `getComputedStyle(document.querySelector('[data-role=body] .ProseMirror p')).fontSize`
+        )) === '22.4px'
+    )
+    await call(
+      `[...document.querySelectorAll('section button')].find((b) => b.textContent.trim() === 'Done').click()`
+    )
+    await sleep(200)
+    await call(
+      `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Save').click()`
+    )
+    await sleep(600)
+    const customized = await call(`window.muse.notes.get({ id: ${JSON.stringify(noteId)} })`)
+    check(
+      'customize: Save stores the tweak with the aesthetic, apart from the text',
+      customized?.data?.style?.overrides?.['font.body.size'] === '5.6cqw' &&
+        customized.data.style.themeId === 'forest' &&
+        customized.data.content.content?.[0]?.content?.[0]?.text === 'hello smoke',
+      JSON.stringify(customized?.data?.style)
+    )
+
+    // Phase 4 · Batch 4: saved presets, on the real page (save → apply → ledgerText → delete)
+    const pressBtn = (t) =>
+      `[...document.querySelectorAll('section button, dialog button')].find((b) => b.textContent.trim() === ${JSON.stringify(t)}).click()`
+    const pressKey = async (k, code, vk) => {
+      for (const type of ['keyDown', 'keyUp'])
+        await page.send('Input.dispatchKeyEvent', {
+          type,
+          key: k,
+          code,
+          windowsVirtualKeyCode: vk,
+          nativeVirtualKeyCode: vk
+        })
+    }
+    await call(
+      `document.querySelector('button[aria-label="Choose this page’s aesthetic"]')?.click()`
+    )
+    await sleep(250)
+    await call(pressBtn('Customize'))
+    await sleep(300)
+    await call(pressBtn('Save as preset…'))
+    await sleep(300)
+    const suggestedName = await call(`document.querySelector('dialog input#preset-name')?.value`)
+    check(
+      'presets: "Save as preset…" opens a dialog with a suggested name',
+      suggestedName === 'My Forest Aesthetic',
+      String(suggestedName)
+    )
+    await pressKey('Escape', 'Escape', 27)
+    await sleep(300)
+    check(
+      'presets: Escape closes the dialog but not the dock behind it',
+      (await call(`!document.querySelector('dialog[open]')`)) === true &&
+        (await call(`!!document.querySelector('section[aria-label="Customize this page"]')`)) ===
+          true
+    )
+    await call(pressBtn('Save as preset…'))
+    await sleep(300)
+    await call(setVal(`document.querySelector('dialog input#preset-name')`, 'Smoke night', 'input'))
+    await call(pressBtn('Save preset'))
+    await sleep(700)
+    const presetList = await call(`window.muse.themes.list()`)
+    const mineP = presetList?.data?.themes?.[0]
+    check(
+      'presets: Save stores the page’s whole look (38 settings, tweaks included) in My presets',
+      presetList?.data?.themes?.length === 1 &&
+        mineP?.name === 'Smoke night' &&
+        mineP?.basedOn === 'forest' &&
+        Object.keys(mineP?.tokens ?? {}).length === 38 &&
+        mineP?.tokens?.['font.body.size'] === '5.6cqw',
+      JSON.stringify({
+        name: mineP?.name,
+        basedOn: mineP?.basedOn,
+        n: Object.keys(mineP?.tokens ?? {}).length
+      })
+    )
+    const savedStatus = await call(statusText)
+    check(
+      'presets: saving confirms it and leaves the page as it was (no unsaved change)',
+      savedStatus.includes('Saved “Smoke night” to My presets.') && !savedStatus.includes('Unsaved')
+    )
+
+    await call(pressBtn('Aesthetic'))
+    await sleep(300)
+    check(
+      'presets: the picker lists it under My presets',
+      (await call(
+        `[...document.querySelectorAll('[aria-label="My presets"] button')].map((b) => b.textContent.trim()).join('|')`
+      )) === 'Smoke night'
+    )
+    await call(`document.querySelector('[aria-label="My presets"] button').click()`)
+    await sleep(300)
+    check(
+      'presets: choosing it previews it (nothing applied yet)',
+      (await call(statusText)).includes('Previewing Smoke night')
+    )
+    await call(pressBtn('Apply Smoke night'))
+    await sleep(300)
+    await call(
+      `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Save').click()`
+    )
+    await sleep(600)
+    const onPresetNote = await call(`window.muse.notes.get({ id: ${JSON.stringify(noteId)} })`)
+    check(
+      'presets: Apply + Save puts the preset on the page',
+      onPresetNote?.data?.style?.themeId === mineP?.id,
+      JSON.stringify(onPresetNote?.data?.style)
+    )
+
+    await call(`document.querySelector('a[href="#/notebooks"]').click()`)
+    await sleep(900)
+    const ledgerText = await call(`document.body.innerText`)
+    check(
+      'ledger: a page using a saved preset shows its name, not "Aesthetic unavailable"',
+      ledgerText.includes('Smoke night') && !ledgerText.includes('Aesthetic unavailable')
+    )
+    await call(`document.querySelector('a[href="#/notebooks/${noteId}"]').click()`)
+    await sleep(1200)
+
+    const bgBeforeDelete = await call(deskVar)
+    await call(
+      `document.querySelector('button[aria-label="Choose this page’s aesthetic"]')?.click()`
+    )
+    await sleep(300)
+    await call(pressBtn('Delete preset…'))
+    await sleep(500)
+    const deleteText = await call(`document.querySelector('dialog')?.innerText ?? ''`)
+    check(
+      'presets: deleting explains that pages keep their look, with the real page count',
+      deleteText.includes('1 page uses it') && deleteText.includes('keeps its exact look'),
+      deleteText.replace(/\s+/g, ' ').slice(0, 120)
+    )
+    await call(pressBtn('Delete preset'))
+    await sleep(800)
+    const afterDeleteNote = await call(`window.muse.notes.get({ id: ${JSON.stringify(noteId)} })`)
+    const presetsAfter = await call(`window.muse.themes.list()`)
+    const detachedStyle = afterDeleteNote?.data?.style
+    check(
+      'presets: delete removes it, and the page keeps its settings as its own tweaks',
+      presetsAfter?.data?.themes?.length === 0 &&
+        detachedStyle?.themeId === 'muse.plain@1' &&
+        Object.keys(detachedStyle?.overrides ?? {}).length === 38 &&
+        detachedStyle?.overrides?.['font.body.size'] === '5.6cqw'
+    )
+    check(
+      'presets: delete changes nothing on the open page (same colours and size) and is not an edit',
+      (await call(deskVar)) === bgBeforeDelete &&
+        (await call(
+          `getComputedStyle(document.querySelector('[data-role=body] .ProseMirror p')).fontSize`
+        )) === '22.4px' &&
+        !(await call(statusText)).includes('Unsaved')
+    )
+    await call(pressBtn('Cancel'))
+    await sleep(200)
+
+    // Escape inside the "Reset all tweaks" dialog closes only the dialog, not the dock behind it
+    await call(
+      `document.querySelector('button[aria-label="Choose this page’s aesthetic"]')?.click()`
+    )
+    await sleep(300)
+    await call(pressBtn('Customize'))
+    await sleep(300)
+    await call(
+      `[...document.querySelectorAll('section button')].find((b) => b.textContent.trim().startsWith('Reset all'))?.click()`
+    )
+    await sleep(300)
+    const resetOpen = await call(`!!document.querySelector('dialog[open]')`)
+    await pressKey('Escape', 'Escape', 27)
+    await sleep(300)
+    check(
+      'customize: Escape in the "Reset all tweaks" dialog closes only the dialog, not the dock',
+      resetOpen === true &&
+        (await call(`!document.querySelector('dialog[open]')`)) === true &&
+        (await call(`!!document.querySelector('section[aria-label="Customize this page"]')`)) ===
+          true
+    )
+    await call(pressBtn('Done'))
+    await sleep(300)
+
+    // Phase 4 · Batch 4: favorite aesthetics (gallery ribbon → Favorites strip → start a page)
+    const goLink = (href) => call(`document.querySelector('a[href="${href}"]').click()`)
+    const label = (l) => `document.querySelector('button[aria-label="${l}"]')`
+    const stripNames = `[...document.querySelectorAll('section[aria-labelledby="favorite-aesthetics-title"] li')].map((li) => li.textContent).join('|')`
+    const stripCount = `document.querySelectorAll('section[aria-labelledby="favorite-aesthetics-title"] li').length`
+
+    await goLink('#/aesthetics')
+    await sleep(700)
+    await call(`${label('Add Cosmic Muse to favorites')}.click()`)
+    await sleep(500)
+    check(
+      'favorites: the gallery’s ribbon marks the aesthetic and its spine',
+      (await call(
+        `${label('Remove Cosmic Muse from favorites')}?.getAttribute('aria-pressed')`
+      )) === 'true' &&
+        (await call(`!!document.querySelector('#spine-cosmic-muse span[class*=ribbon]')`)) ===
+          true &&
+        (await call(`document.querySelector('#spine-cosmic-muse').getAttribute('aria-label')`)) ===
+          'Cosmic Muse, favorite'
+    )
+    await call(`document.querySelector('#spine-forest').click()`)
+    await sleep(400)
+    await call(`${label('Add Forest Aesthetic to favorites')}.click()`)
+    await sleep(500)
+    const favState = await call(`window.muse.themes.list()`)
+    check(
+      'favorites: stored in the database (built-in aesthetics by slug)',
+      JSON.stringify(favState?.data?.favoriteBuiltIns) === '["cosmic-muse","forest"]',
+      JSON.stringify(favState?.data?.favoriteBuiltIns)
+    )
+
+    await goLink('#/favorites')
+    await sleep(700)
+    const strip = await call(stripNames)
+    check(
+      'favorites: the Favorites page shows them, in shelf order',
+      (await call(stripCount)) === 2 &&
+        strip.indexOf('Cosmic Muse') !== -1 &&
+        strip.indexOf('Cosmic Muse') < strip.indexOf('Forest Aesthetic'),
+      strip.replace(/\s+/g, ' ').slice(0, 100)
+    )
+    const beforeStart = await call(`window.muse.notes.list({})`)
+    await call(`${label('Start a page in Forest Aesthetic')}.click()`)
+    await sleep(1200)
+    const afterStart = await call(`window.muse.notes.list({})`)
+    const fresh = afterStart?.data?.notes?.find(
+      (n) => !beforeStart?.data?.notes?.some((o) => o.id === n.id)
+    )
+    check(
+      'favorites: "Start a page" opens a new page already in that aesthetic',
+      !!fresh &&
+        fresh.themeId === 'forest' &&
+        (await call(`location.hash`)).startsWith('#/notebooks/'),
+      fresh ? fresh.themeId : 'no new page'
+    )
+    if (fresh) await call(`window.muse.notes.delete({ id: ${JSON.stringify(fresh.id)} })`)
+
+    await goLink('#/favorites')
+    await sleep(700)
+    await call(`${label('Remove Cosmic Muse from favorites')}.click()`)
+    await sleep(500)
+    check(
+      'favorites: removing the ribbon takes it off the strip and out of the database',
+      (await call(stripCount)) === 1 &&
+        JSON.stringify((await call(`window.muse.themes.list()`))?.data?.favoriteBuiltIns) ===
+          '["forest"]'
+    )
+
+    // a saved preset can be a favorite too, and favorites survive a restart of the page
+    const favPreset = await call(
+      `window.muse.themes.create({ name: 'Smoke ribbon', basedOn: null, tokens: { 'color.highlight': '#2e7d32' } })`
+    )
+    await call(
+      `window.muse.themes.setFavorite({ themeId: ${JSON.stringify(favPreset?.data?.id)}, value: true })`
+    )
+    await call(`location.reload()`)
+    await sleep(2500)
+    const afterReload = await call(stripNames)
+    check(
+      'favorites: survive a reload, and a saved preset can be a favorite (marked "My preset")',
+      (await call(stripCount)) === 2 &&
+        afterReload.includes('Forest Aesthetic') &&
+        afterReload.includes('Smoke ribbon') &&
+        afterReload.includes('My preset'),
+      afterReload.replace(/\s+/g, ' ').slice(0, 100)
+    )
+    await call(`${label('Start a page in Smoke ribbon')}.click()`)
+    await sleep(1200)
+    const afterPresetStart = await call(`window.muse.notes.list({})`)
+    const presetPage = afterPresetStart?.data?.notes?.find((n) => n.themeId === favPreset?.data?.id)
+    check(
+      'favorites: "Start a page" works for a saved preset too',
+      !!presetPage && (await call(`location.hash`)).startsWith('#/notebooks/')
+    )
+    if (presetPage) await call(`window.muse.notes.delete({ id: ${JSON.stringify(presetPage.id)} })`)
+
+    // the picker on a page has the same ribbon
+    await goLink('#/notebooks')
+    await sleep(800)
+    await goLink(`#/notebooks/${noteId}`)
+    await sleep(1200)
+    await call(
+      `document.querySelector('button[aria-label="Choose this page’s aesthetic"]')?.click()`
+    )
+    await sleep(400)
+    await call(`document.querySelector('[id="spine-forest"]').click()`)
+    await sleep(300)
+    check(
+      'favorites: the page’s picker shows the ribbon on a favorited aesthetic’s spine',
+      (await call(`document.querySelector('#spine-forest').getAttribute('aria-label')`)) ===
+        'Forest Aesthetic, favorite' &&
+        (await call(
+          `${label('Remove Forest Aesthetic from favorites')}?.getAttribute('aria-pressed')`
+        )) === 'true'
+    )
+    await call(`${label('Remove Forest Aesthetic from favorites')}.click()`)
+    await sleep(400)
+    check(
+      'favorites: un-ribboning in the picker works, and the page itself stays unsaved-free',
+      (await call(`!!${label('Add Forest Aesthetic to favorites')}`)) === true &&
+        !(await call(statusText)).includes('Unsaved')
+    )
+    await call(pressBtn('Cancel'))
+    await sleep(200)
+    await call(`window.muse.themes.delete({ id: ${JSON.stringify(favPreset?.data?.id)} })`)
+
     const fav = await call(
       `window.muse.notes.setFavorite({ id: ${JSON.stringify(noteId)}, value: true })`
     )
@@ -461,6 +811,26 @@ try {
     (await stageVar('--muse-color-highlight')) === '#a8e6cf' &&
       /^#[0-9a-f]{6}$/i.test(await stageVar('--muse-color-highlight-text'))
   )
+
+  // Start a page from the gallery: dressed in the chosen aesthetic, carrying the Mix-it tweaks
+  await clickSpine('Cosmic Muse')
+  await sleep(300)
+  await clickIn('button', 'Start a page in Cosmic Muse')
+  await sleep(900)
+  const startedHash = await page.evaluate(`location.hash`)
+  const startedId = startedHash.split('/').pop()
+  const started = await page.evaluate(`window.muse.notes.get({ id: ${JSON.stringify(startedId)} })`)
+  check(
+    'gallery: "Start a page in …" opens a new page dressed in that aesthetic, with the Mix-it tweaks',
+    startedHash.startsWith('#/notebooks/') &&
+      started?.data?.style?.themeId === 'cosmic-muse' &&
+      started.data.style.overrides['color.highlight'] === '#a8e6cf' &&
+      (await page.evaluate(
+        `document.querySelector('input[aria-label="Page title"]') === document.activeElement`
+      )) === true,
+    JSON.stringify(started?.data?.style)
+  )
+  await page.evaluate(`window.muse.notes.delete({ id: ${JSON.stringify(startedId)} })`)
 
   // --- Settings, theme persistence through the validated settings channel -----------------------
   check(

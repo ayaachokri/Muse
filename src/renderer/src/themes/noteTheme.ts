@@ -1,6 +1,8 @@
 import type { NoteStyle } from '@shared/model/noteStyle'
-import { PLAIN_THEME_ID } from '@shared/model/noteStyle'
+import { PLAIN_THEME_ID, validateOverride } from '@shared/model/noteStyle'
+import { FONT_CHOICES, getTokenDef, TOKEN_CATALOG } from '@shared/model/tokenCatalog'
 import type { TokenMap } from '@shared/model/tokens'
+import { isUserThemeId, type ThemeCreateRequest, type UserTheme } from '@shared/model/userTheme'
 import { isKnownToken } from './catalog'
 import { contrastRatio } from './contrast'
 import { AESTHETICS } from './presets'
@@ -21,17 +23,40 @@ export function findAesthetic(themeId: string) {
 }
 
 /**
- * The cascade for a real note: catalog defaults < the preset's tokens < the person's overrides.
- * An unknown theme id (a preset that no longer exists) quietly falls back to the catalog
- * defaults, so a note always renders. Overrides for unknown tokens are ignored.
+ * The person's saved presets ("My presets"), as listed by `themes:list`. Every function below
+ * that needs to resolve a look takes them as an OPTIONAL last argument, so code that only knows
+ * the built-in aesthetics keeps working exactly as before.
  */
-export function resolveNoteTokens(style: NoteStyle): Record<string, string> {
-  const preset = findAesthetic(style.themeId)?.tokens ?? {}
-  const overrides: TokenMap = {}
-  for (const [path, value] of Object.entries(style.overrides)) {
-    if (isKnownToken(path)) overrides[path] = value
+export type UserThemes = readonly UserTheme[]
+
+export function findUserTheme(themeId: string, userThemes: UserThemes = []): UserTheme | undefined {
+  return isUserThemeId(themeId) ? userThemes.find((t) => t.id === themeId) : undefined
+}
+
+/** Only tokens the catalog knows: a stored value for a retired token is ignored, never rendered. */
+const knownTokens = (tokens: Record<string, string>): TokenMap => {
+  const known: TokenMap = {}
+  for (const [path, value] of Object.entries(tokens)) {
+    if (isKnownToken(path)) known[path] = value
   }
-  return resolveTokens(preset, overrides)
+  return known
+}
+
+/**
+ * The cascade for a real note: catalog defaults < the preset's tokens < the person's overrides.
+ * The preset is a built-in aesthetic or one of the person's saved presets. An unknown theme id
+ * (a preset that no longer exists) quietly falls back to the catalog defaults, so a note always
+ * renders. Values for unknown tokens are ignored.
+ */
+export function resolveNoteTokens(
+  style: NoteStyle,
+  userThemes: UserThemes = []
+): Record<string, string> {
+  const builtIn = findAesthetic(style.themeId)
+  const preset: TokenMap = builtIn
+    ? builtIn.tokens
+    : knownTokens(findUserTheme(style.themeId, userThemes)?.tokens ?? {})
+  return resolveTokens(preset, knownTokens(style.overrides))
 }
 
 const trim = (n: number): string => String(Math.round(n * 100) / 100)
@@ -53,17 +78,19 @@ export function toPageCssVars(tokens: Record<string, string>): Record<string, st
 
 export type StyleDescription =
   | { kind: 'plain'; tweakCount: number }
-  | { kind: 'preset'; name: string; tweakCount: number }
+  | { kind: 'preset'; name: string; tweakCount: number; saved?: true }
   /** The preset this note used is gone; the page renders with catalog defaults. */
   | { kind: 'missing'; tweakCount: number }
 
 /** A short, honest description of a note's look, for labels and the picker. */
-export function describeNoteStyle(style: NoteStyle): StyleDescription {
+export function describeNoteStyle(style: NoteStyle, userThemes: UserThemes = []): StyleDescription {
   const tweakCount = Object.keys(style.overrides).length
   if (style.themeId === PLAIN_THEME_ID) return { kind: 'plain', tweakCount }
   const preset = findAesthetic(style.themeId)
-  return preset
-    ? { kind: 'preset', name: preset.name, tweakCount }
+  if (preset) return { kind: 'preset', name: preset.name, tweakCount }
+  const saved = findUserTheme(style.themeId, userThemes)
+  return saved
+    ? { kind: 'preset', name: saved.name, tweakCount, saved: true }
     : { kind: 'missing', tweakCount }
 }
 
@@ -91,6 +118,76 @@ export const sameStyle = (a: NoteStyle, b: NoteStyle): boolean => {
   const ak = Object.keys(a.overrides)
   const bk = Object.keys(b.overrides)
   return ak.length === bk.length && ak.every((k) => a.overrides[k] === b.overrides[k])
+}
+
+// ───────────────────────── saving and removing presets ─────────────────────────
+
+/** A value in the form a saved preset can hold, or undefined when it cannot be stored. */
+function storableValue(path: string, value: string | undefined): string | undefined {
+  if (value === undefined) return undefined
+  if (validateOverride(path, value) === null) return value
+  // Two values the built-in aesthetics use that the strict rules spell differently. Both look
+  // exactly the same on the page:
+  //  · a bare `0` size is the same as `0cqw`;
+  //  · a font stack with extra system fallbacks is stored as MUSE's bundled stack for that font
+  //    (the bundled font is what renders; only a macOS-only fallback is left out).
+  if (value === '0' && validateOverride(path, '0cqw') === null) return '0cqw'
+  if (getTokenDef(path)?.spec.kind === 'font') {
+    const family = firstFamily(value)
+    const bundled = FONT_CHOICES.find((f) => firstFamily(f.stack) === family)
+    if (bundled && validateOverride(path, bundled.stack) === null) return bundled.stack
+  }
+  return undefined
+}
+
+/**
+ * Everything that makes a page look the way it does, as a self-contained set of values to keep
+ * in a saved preset: the aesthetic's values with the page's own tweaks on top, for every
+ * property the person can customize. Nothing is left to inherit from the aesthetic it started
+ * from, so a preset keeps its look even if that aesthetic changes in a later version.
+ *
+ * One exception, on purpose: plain paper's three system-font defaults (Georgia, Segoe UI,
+ * Consolas) are not on the bundled-font list a preset may hold, so they stay unset and keep
+ * meaning "plain paper's system fonts". The page looks the same either way.
+ */
+export function snapshotTokens(
+  style: NoteStyle,
+  userThemes: UserThemes = []
+): Record<string, string> {
+  const resolved = resolveNoteTokens(style, userThemes)
+  const out: Record<string, string> = {}
+  for (const def of TOKEN_CATALOG) {
+    if (def.spec.kind === 'readonly') continue
+    const value = storableValue(def.path, resolved[def.path])
+    if (value !== undefined) out[def.path] = value
+  }
+  return out
+}
+
+/** The `themes:create` request for "Save as preset…" on a page with this look. */
+export function presetRequestFor(
+  name: string,
+  style: NoteStyle,
+  userThemes: UserThemes = []
+): ThemeCreateRequest {
+  return {
+    name,
+    basedOn: style.themeId === PLAIN_THEME_ID ? null : style.themeId,
+    tokens: snapshotTokens(style, userThemes)
+  }
+}
+
+/**
+ * What a page's style becomes when the saved preset it uses is deleted: plain paper underneath,
+ * with the preset's values as the page's own tweaks (where the page already tweaked a property,
+ * its own value wins). The page looks exactly as before. This is the same rule the main process
+ * applies to every stored page in `deleteTheme`; the open editor applies it in memory too, so
+ * what is on screen and what is stored never disagree. A style that doesn't use the preset is
+ * returned untouched.
+ */
+export function detachPreset(style: NoteStyle, theme: UserTheme): NoteStyle {
+  if (style.themeId !== theme.id) return style
+  return { themeId: PLAIN_THEME_ID, overrides: { ...theme.tokens, ...style.overrides } }
 }
 
 // ───────────────────────── colours a real page needs ─────────────────────────
@@ -139,15 +236,21 @@ export function derivePageColors(tokens: Record<string, string>): Record<string,
   const text = tokens['color.text'] ?? '#000000'
   const accent = tokens['color.accent'] ?? text
   const marker = ensureContrast(accent, bg, text, 3)
+  // A colour the person chose by hand always wins; otherwise it is derived so text stays readable.
+  const link = tokens['color.link'] ?? ensureContrast(accent, bg, text, 4.5)
   return {
-    '--muse-color-link': ensureContrast(accent, bg, text, 4.5),
+    '--muse-color-link': link,
     '--muse-color-marker': marker,
     '--muse-color-on-marker': onColor(marker),
-    '--muse-color-code-bg': mixHex(bg, text, 0.08)
+    '--muse-color-code-bg': tokens['color.code-bg'] ?? mixHex(bg, text, 0.08),
+    '--muse-color-selection': tokens['color.selection'] ?? mixHex(bg, marker, 0.35)
   }
 }
 
 export interface PageStyle {
+  /** page.shadow and decor.checkbox pick one of a few CSS treatments. */
+  shadow: string
+  checkbox: string
   /** False for the plain page (no aesthetic, no tweaks): the Phase 3 look is kept as it is. */
   themed: boolean
   /** CSS custom properties for a React `style` prop. */
@@ -158,12 +261,14 @@ export interface PageStyle {
 }
 
 /** Everything the editor needs to paint a page in a note's style. */
-export function toPageStyle(style: NoteStyle): PageStyle {
-  const tokens = resolveNoteTokens(style)
+export function toPageStyle(style: NoteStyle, userThemes: UserThemes = []): PageStyle {
+  const tokens = resolveNoteTokens(style, userThemes)
   const themed = style.themeId !== PLAIN_THEME_ID || Object.keys(style.overrides).length > 0
   return {
     themed,
     vars: themed ? { ...toPageCssVars(tokens), ...derivePageColors(tokens) } : {},
+    shadow: tokens['page.shadow'] ?? 'soft',
+    checkbox: tokens['decor.checkbox'] ?? 'square',
     pattern: tokens['page.pattern'] ?? 'none',
     frame: tokens['decor.frame'] ?? 'none',
     divider: tokens['decor.divider'] ?? 'thin'
@@ -216,4 +321,33 @@ export function describeMaterials(tokens: Record<string, string>): string[] {
   const bullet = (tokens['decor.bullet'] ?? '').replace(/^"|"$/g, '')
   if (bullet) out.push(`${bullet} bullets`)
   return out
+}
+
+// ───────────────────────── starting a page from the gallery ─────────────────────────
+
+/**
+ * The style for a brand-new page started from the gallery: the chosen aesthetic plus whatever
+ * "Mix it" tweaks are on screen. Every tweak is checked against the same rules a saved page
+ * must meet. A size that is slightly out of range (the gallery scales heading sizes to suit the
+ * chosen font, which can overshoot) is clamped into range rather than lost; anything else that
+ * is not valid is dropped.
+ */
+export function styleForNewPage(
+  themeId: string,
+  tweaks: Record<string, string | undefined>
+): NoteStyle {
+  const overrides: Record<string, string> = {}
+  for (const [path, raw] of Object.entries(tweaks)) {
+    if (raw === undefined) continue
+    let value = raw
+    const spec = getTokenDef(path)?.spec
+    if (spec?.kind === 'length' && validateOverride(path, value) !== null) {
+      const n = parseFloat(value)
+      if (value.endsWith('cqw') && Number.isFinite(n)) {
+        value = `${Math.round(Math.min(spec.max, Math.max(spec.min, n)) * 100) / 100}cqw`
+      }
+    }
+    if (validateOverride(path, value) === null) overrides[path] = value
+  }
+  return { themeId, overrides }
 }

@@ -13,7 +13,34 @@
     0 3px 0 var(--ui-border-strong),
     0 -14px 30px -14px rgb(0 0 0 / 0.4);
 }
-/* an index tab sticking out of the top edge */
+/* index tabs sticking out of the top edge: Aesthetic | Customize */
+.tabs {
+  position: absolute;
+  top: -13px;
+  left: var(--ui-space-5);
+  display: flex;
+  gap: 3px;
+}
+.tabBtn {
+  padding: 5px 14px 4px;
+  font: 700 0.6875rem / 1 var(--ui-font-label);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+  background: var(--ui-surface-sunken);
+  border: 1.5px solid var(--ui-border-strong);
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
+  cursor: pointer;
+}
+.tabBtn:hover {
+  color: var(--ui-text);
+}
+.tabBtn[aria-pressed='true'] {
+  color: var(--ui-accent-contrast);
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
+}
 .tab {
   position: absolute;
   top: -13px;
@@ -177,4 +204,10 @@
   .state {
     margin-bottom: 0;
   }
+}
+
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
 }

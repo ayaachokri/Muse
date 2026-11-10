@@ -5,6 +5,7 @@ import type { Db } from '../db/connection'
 import { getDbHealth } from '../db/health'
 import { createNote, deleteNote, getNote, listNotes, saveNote, setNoteFavorite } from '../db/notes'
 import { getSetting, setSetting } from '../db/settings'
+import { createTheme, deleteTheme, listThemes, setThemeFavorite } from '../db/themes'
 import { isTrustedSender } from '../security'
 import { applyTitleBarTheme, respondToClose, setWindowDirty } from '../window'
 import { dispatch, type Handler } from './dispatch'
@@ -58,8 +59,13 @@ export function registerIpc(db: Db): void {
 
   handle(Channels.notesList, (req) => ({ notes: listNotes(db, req) }))
   handle(Channels.notesGet, ({ id }) => getNote(db, id))
-  handle(Channels.notesCreate, ({ title }) => createNote(db, title))
+  handle(Channels.notesCreate, ({ title, style }) => createNote(db, title, undefined, style))
   handle(Channels.notesSave, (req) => saveNote(db, req))
   handle(Channels.notesDelete, ({ id }) => deleteNote(db, id))
   handle(Channels.notesSetFavorite, ({ id, value }) => setNoteFavorite(db, id, value))
+
+  handle(Channels.themesList, () => listThemes(db))
+  handle(Channels.themesCreate, (req) => createTheme(db, req))
+  handle(Channels.themesDelete, ({ id }) => deleteTheme(db, id))
+  handle(Channels.themesSetFavorite, ({ themeId, value }) => setThemeFavorite(db, themeId, value))
 }

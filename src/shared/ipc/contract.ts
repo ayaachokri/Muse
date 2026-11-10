@@ -20,6 +20,15 @@ import {
   NotesListResponseSchema
 } from '../model/notes'
 import {
+  ThemeCreateRequestSchema,
+  ThemeDeleteRequestSchema,
+  ThemeDeleteResponseSchema,
+  ThemeSetFavoriteRequestSchema,
+  ThemeSetFavoriteResponseSchema,
+  ThemesListResponseSchema,
+  UserThemeSchema
+} from '../model/userTheme'
+import {
   WindowAckSchema,
   WindowCloseResponseRequestSchema,
   WindowSetDirtyRequestSchema
@@ -73,6 +82,13 @@ export const contract = {
   [Channels.notesSetFavorite]: {
     req: NoteSetFavoriteRequestSchema,
     res: NoteSetFavoriteResponseSchema
+  },
+  [Channels.themesList]: { req: z.undefined(), res: ThemesListResponseSchema },
+  [Channels.themesCreate]: { req: ThemeCreateRequestSchema, res: UserThemeSchema },
+  [Channels.themesDelete]: { req: ThemeDeleteRequestSchema, res: ThemeDeleteResponseSchema },
+  [Channels.themesSetFavorite]: {
+    req: ThemeSetFavoriteRequestSchema,
+    res: ThemeSetFavoriteResponseSchema
   }
 } as const
 

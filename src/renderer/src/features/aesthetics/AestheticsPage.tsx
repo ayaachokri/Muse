@@ -1,6 +1,7 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import type { TokenMap } from '@shared/model/tokens'
 import { PageHeader } from '../../design-system'
+import { usePresets } from '../presets/PresetsProvider'
 import { bestTextColor } from '../../themes/contrast'
 import { resolveTokens } from '../../themes/resolve'
 import { toCssVars } from '../../themes/toCssVars'
@@ -9,10 +10,12 @@ import { MaterialsPanel } from './MaterialsPanel'
 import { MixPanel } from './MixPanel'
 import { Shelf, panelId, tabId } from './Shelf'
 import { Specimen } from './Specimen'
+import { StartPage } from './StartPage'
 import styles from './Studio.module.css'
 
 export function AestheticsPage() {
   const [selectedId, setSelectedId] = useState<string>(AESTHETICS[0]?.id ?? '')
+  const { favoriteIds } = usePresets()
   // The user's tweaks live OUTSIDE the aesthetic, so switching aesthetics keeps them.
   const [overrides, setOverrides] = useState<TokenMap>({})
 
@@ -34,6 +37,7 @@ export function AestheticsPage() {
         eyebrow="Gallery"
         title="The shelf"
         description="Pull a notebook off the shelf to see its world. Then change what you like — presets are only a starting point."
+        actions={<StartPage aesthetic={aesthetic} overrides={overrides} />}
       />
 
       <Shelf
@@ -41,6 +45,7 @@ export function AestheticsPage() {
         selectedId={aesthetic.id}
         plannedCount={PLANNED_AESTHETIC_COUNT}
         onSelect={setSelectedId}
+        favorites={favoriteIds}
       />
 
       <div
@@ -66,8 +71,8 @@ export function AestheticsPage() {
             <Specimen aesthetic={aesthetic} tokens={tokens} />
           </div>
           <p className={styles.caption}>
-            Specimen · {aesthetic.name} · preview only — applying it to a real note arrives with the
-            editor
+            Specimen · {aesthetic.name} · the illustrations are for preview; a real page gets this
+            aesthetic’s fonts, colours, pattern, frame and bullets
           </p>
         </div>
 

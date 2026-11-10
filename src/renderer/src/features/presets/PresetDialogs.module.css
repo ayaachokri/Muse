@@ -1,0 +1,44 @@
+/* Contents of the two preset dialogs; the sheet itself is the shared Dialog. */
+.field {
+  display: grid;
+  gap: 6px;
+  margin-top: var(--ui-space-3);
+}
+.field label {
+  font: 700 0.625rem / 1 var(--ui-font-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+}
+.field input {
+  padding: 8px 10px;
+  font: 400 var(--ui-text-md) / 1.3 var(--ui-font-body);
+  color: var(--ui-text);
+  background: var(--ui-surface-raised);
+  border: 1.5px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-xs);
+}
+.field input:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 1px;
+}
+.count {
+  justify-self: end;
+  font: 400 var(--ui-text-sm) / 1 var(--ui-font-label);
+  color: var(--ui-text-muted);
+}
+.note {
+  margin: var(--ui-space-2) 0 0;
+  color: var(--ui-text-muted);
+}
+.error {
+  margin: var(--ui-space-2) 0 0;
+  font-weight: 600;
+  color: var(--ui-danger, var(--ui-accent-strong));
+}
+
+.inlineError {
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
+  color: var(--ui-danger, var(--ui-accent-strong));
+}

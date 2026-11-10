@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { Badge } from '../../design-system'
+import { FavoriteToggle } from '../presets/FavoriteToggle'
 import { TOKEN_CATALOG } from '../../themes/catalog'
 import { firstFamily } from '../../themes/toCssVars'
 import type { AestheticPreset } from '../../themes/types'
@@ -29,6 +30,7 @@ export function MaterialsPanel({
         <h2 id="materials-title" className={styles.name}>
           {aesthetic.name}
         </h2>
+        <FavoriteToggle themeId={aesthetic.id} name={aesthetic.name} />
         <Badge tone={aesthetic.status === 'art-directed' ? 'success' : 'warning'}>
           {aesthetic.status === 'art-directed' ? 'Art-directed' : 'Draft preview'}
         </Badge>

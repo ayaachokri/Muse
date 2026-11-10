@@ -1,0 +1,19 @@
+/* The way from "I like this" to a real page, set beside the shelf title so it is always in view. */
+.slip {
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+  max-width: 21rem;
+  text-align: right;
+}
+.note {
+  margin: 0;
+  font-size: var(--ui-text-sm);
+  line-height: 1.4;
+  color: var(--ui-text-muted);
+}
+.error {
+  margin: 0;
+  font-size: var(--ui-text-sm);
+  color: var(--ui-danger);
+}

@@ -227,3 +227,100 @@ describe('appearance (style) validation through the real dispatch pipeline', () 
     if (!r.ok) expect(r.error.message.toLowerCase()).toContain('hex')
   })
 })
+
+describe('notes:create with a style (starting a page from the gallery)', () => {
+  const run = (raw: unknown) =>
+    dispatch(Channels.notesCreate, ctx, raw, (() => {
+      throw new Error('handler must not run for invalid requests')
+    }) as never)
+
+  it('accepts a title, a style, both or neither', async () => {
+    const handler = () => ({
+      id: ID,
+      title: '',
+      excerpt: '',
+      wordCount: 0,
+      isFavorite: false,
+      themeId: 'forest',
+      tweakCount: 0,
+      createdAt: 1,
+      updatedAt: 1,
+      content: { type: 'doc' as const },
+      style: { themeId: 'forest', overrides: {} },
+      layout: { width: 820, minHeight: 1100, showGrid: false },
+      revision: 1
+    })
+    for (const raw of [
+      {},
+      { title: 'x' },
+      { style: { themeId: 'forest', overrides: {} } },
+      { title: 'x', style: { themeId: 'forest', overrides: { 'color.accent': '#123456' } } }
+    ]) {
+      expect(
+        (await dispatch(Channels.notesCreate, ctx, raw, handler)).ok,
+        JSON.stringify(raw)
+      ).toBe(true)
+    }
+  })
+  it('refuses CSS smuggled in through a new page’s style', async () => {
+    for (const overrides of [
+      { 'color.accent': 'url(https://evil.example/x)' },
+      { 'font.body.family': 'Arial; } *{display:none' },
+      { 'not.a.token': '#fff' }
+    ]) {
+      const r = await run({ style: { themeId: 'forest', overrides } })
+      expect(r, JSON.stringify(overrides)).toMatchObject({
+        ok: false,
+        error: { code: 'VALIDATION' }
+      })
+    }
+  })
+  it('refuses a malformed style or an unknown field', async () => {
+    for (const raw of [
+      { style: 'forest' },
+      { style: { themeId: '../x', overrides: {} } },
+      { style: { themeId: 'forest' } },
+      { styleId: 'forest' }
+    ]) {
+      expect((await run(raw)).ok, JSON.stringify(raw)).toBe(false)
+    }
+  })
+})
+
+describe('page width through the real dispatch pipeline', () => {
+  const run = (raw: unknown) =>
+    dispatch(Channels.notesSave, ctx, raw, (() => {
+      throw new Error('handler must not run for invalid requests')
+    }) as never)
+  const base = { id: ID, expectedRevision: 1, title: 't', content: doc }
+  it('accepts widths from 560 to 1000', async () => {
+    const handler = (req: { id: string; title: string }) => ({
+      id: req.id,
+      revision: 2,
+      updatedAt: 1,
+      title: req.title,
+      excerpt: '',
+      wordCount: 0
+    })
+    for (const width of [560, 820, 1000])
+      expect(
+        (await dispatch(Channels.notesSave, ctx, { ...base, layout: { width } }, handler)).ok,
+        String(width)
+      ).toBe(true)
+  })
+  it('refuses anything else', async () => {
+    for (const layout of [
+      { width: 559 },
+      { width: 1001 },
+      { width: 800.5 },
+      { width: '800' },
+      { width: 800, minHeight: 5 },
+      { showGrid: true },
+      {},
+      null,
+      800
+    ]) {
+      expect((await run({ ...base, layout })).ok, JSON.stringify(layout)).toBe(false)
+    }
+  })
+})

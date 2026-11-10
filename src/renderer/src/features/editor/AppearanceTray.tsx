@@ -1,5 +1,6 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { PLAIN_THEME_ID, type NoteStyle } from '@shared/model/noteStyle'
+import type { UserTheme } from '@shared/model/userTheme'
 import { Button } from '../../design-system'
 import { panelId, Shelf, tabId } from '../aesthetics/Shelf'
 import { AESTHETICS } from '../../themes/presets'
@@ -7,10 +8,16 @@ import {
   applyAesthetic,
   describeMaterials,
   findAesthetic,
+  findUserTheme,
   resolveNoteTokens,
   sameStyle
 } from '../../themes/noteTheme'
-import type { TrayState } from './useAppearance'
+import { DeletePresetDialog } from '../presets/DeletePresetDialog'
+import { usePresets } from '../presets/PresetsProvider'
+import { DockTabs } from './DockTabs'
+import { FavoriteToggle } from '../presets/FavoriteToggle'
+import { MyPresets } from './MyPresets'
+import type { DockMode, TrayState } from './useAppearance'
 import styles from './AppearanceTray.module.css'
 
 const PLAIN_ABOUT = {
@@ -30,7 +37,9 @@ export function AppearanceTray({
   onKeepTweaks,
   onApply,
   onCancel,
-  onReset
+  onReset,
+  onMode,
+  onDetached
 }: {
   applied: NoteStyle
   tray: TrayState
@@ -39,7 +48,12 @@ export function AppearanceTray({
   onApply: () => void
   onCancel: () => void
   onReset: () => void
+  onMode: (mode: DockMode) => void
+  /** A saved preset was deleted from here: the page must catch up (see useAppearance.detach). */
+  onDetached: (theme: UserTheme) => void
 }) {
+  const presets = usePresets()
+  const [deleting, setDeleting] = useState<UserTheme | null>(null)
   const root = useRef<HTMLElement>(null)
   useEffect(() => {
     root.current
@@ -51,6 +65,7 @@ export function AppearanceTray({
 
   const isPlain = tray.previewId === PLAIN_THEME_ID
   const preset = findAesthetic(tray.previewId)
+  const saved = findUserTheme(tray.previewId, presets.themes)
   const about = isPlain
     ? PLAIN_ABOUT
     : preset
@@ -60,12 +75,20 @@ export function AppearanceTray({
           // What a real page gets (not the gallery specimen's illustrations)
           materials: describeMaterials(resolveNoteTokens({ themeId: preset.id, overrides: {} }))
         }
-      : {
-          name: 'Aesthetic unavailable',
-          tagline:
-            'This page used an aesthetic MUSE no longer has, so it is drawn with default settings. Pick another, or choose plain paper.',
-          materials: []
-        }
+      : saved
+        ? {
+            name: saved.name,
+            tagline: `Your own preset, started from ${startedFrom(saved, presets.themes)}. Choose it to put its whole look on this page.`,
+            materials: describeMaterials(
+              resolveNoteTokens({ themeId: saved.id, overrides: {} }, presets.themes)
+            )
+          }
+        : {
+            name: 'Aesthetic unavailable',
+            tagline:
+              'This page used an aesthetic MUSE no longer has, so it is drawn with default settings. Pick another, or choose plain paper.',
+            materials: []
+          }
   const tweaks = Object.keys(applied.overrides).length
   const preview = applyAesthetic(applied, tray.previewId, tray.keepTweaks)
   const changed = !sameStyle(preview, applied)
@@ -85,7 +108,7 @@ export function AppearanceTray({
       aria-label="Choose an aesthetic for this page"
       onKeyDown={onKeyDown}
     >
-      <h2 className={styles.tab}>Appearance</h2>
+      <DockTabs mode="aesthetic" onMode={onMode} />
       <p className={styles.state} role="status">
         {changed
           ? `Previewing ${about.name}. Not applied yet; your text is untouched.`
@@ -108,9 +131,18 @@ export function AppearanceTray({
             selectedId={isPlain ? '' : tray.previewId}
             plannedCount={AESTHETICS.length}
             onSelect={onSelect}
+            favorites={presets.favoriteIds}
           />
         </div>
       </div>
+
+      <MyPresets
+        themes={presets.themes}
+        status={presets.status}
+        selectedId={tray.previewId}
+        onSelect={onSelect}
+        favorites={presets.favoriteIds}
+      />
 
       <div
         className={styles.info}
@@ -119,7 +151,10 @@ export function AppearanceTray({
         aria-labelledby={preset ? tabId(preset.id) : undefined}
       >
         <div className={styles.about}>
-          <h3 className={styles.name}>{about.name}</h3>
+          <div className={styles.nameRow}>
+            <h3 className={styles.name}>{about.name}</h3>
+            {(preset || saved) && <FavoriteToggle themeId={tray.previewId} name={about.name} />}
+          </div>
           <p className={styles.tagline}>{about.tagline}</p>
           {about.materials.length > 0 && (
             <p className={styles.materials}>
@@ -153,6 +188,11 @@ export function AppearanceTray({
             </fieldset>
           )}
           <div className={styles.buttons}>
+            {saved && (
+              <Button variant="ghost" size="sm" onClick={() => setDeleting(saved)}>
+                Delete preset…
+              </Button>
+            )}
             {showReset && (
               <Button variant="ghost" size="sm" onClick={onReset}>
                 Reset my {tweaks === 1 ? 'tweak' : `${tweaks} tweaks`}
@@ -167,6 +207,26 @@ export function AppearanceTray({
           </div>
         </div>
       </div>
+      {deleting && (
+        <DeletePresetDialog
+          theme={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={(theme) => {
+            setDeleting(null)
+            onDetached(theme)
+          }}
+        />
+      )}
     </section>
+  )
+}
+
+/** Where a saved preset came from, in words: an aesthetic, another preset, or plain paper. */
+function startedFrom(theme: UserTheme, themes: readonly UserTheme[]): string {
+  if (!theme.basedOn) return 'plain paper'
+  return (
+    findAesthetic(theme.basedOn)?.name ??
+    themes.find((t) => t.id === theme.basedOn)?.name ??
+    'another look'
   )
 }

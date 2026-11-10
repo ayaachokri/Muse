@@ -160,3 +160,24 @@
   height: 11px;
   margin-bottom: 6px;
 }
+
+/* A favorite: a ribbon bookmark hangs from the top of the spine, with a notched tail. */
+.ribbon {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 7px;
+  width: 12px;
+  height: 28px;
+  background: linear-gradient(
+    90deg,
+    var(--ui-accent) 0 68%,
+    color-mix(in srgb, var(--ui-accent) 68%, #000) 68%
+  );
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 79%, 0 100%);
+}
+[data-size='compact'] .ribbon {
+  right: 5px;
+  width: 9px;
+  height: 21px;
+}

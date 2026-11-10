@@ -26,9 +26,9 @@ type Step = { text: string; state: 'done' | 'next' | 'later'; when: string }
 const STEPS: Step[] = [
   { text: 'A secure desktop foundation', state: 'done', when: 'Phase 1' },
   { text: 'Design system & 14 aesthetics', state: 'done', when: 'Phase 2' },
-  { text: 'Notes & the rich-text editor', state: 'next', when: 'Phase 3 · next up' },
-  { text: 'Fonts, colours & page backgrounds', state: 'later', when: 'Phase 4' },
-  { text: 'Stickers, photos & free layout', state: 'later', when: 'Phase 5' },
+  { text: 'Notes & the rich-text editor', state: 'done', when: 'Phase 3' },
+  { text: 'Fonts, colours, page backgrounds & your own presets', state: 'done', when: 'Phase 4' },
+  { text: 'Stickers, photos & free layout', state: 'next', when: 'Phase 5 · next up' },
   { text: 'Search, recovery & export', state: 'later', when: 'Phase 6' },
   { text: 'Polish & a real installer', state: 'later', when: 'Phase 7' }
 ]

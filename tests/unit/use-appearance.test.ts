@@ -48,7 +48,7 @@ describe('useAppearance', () => {
   it('opening the picker starts on the current aesthetic, keeping tweaks', () => {
     const { api } = mount(tweaked)
     act(() => api().open())
-    expect(api().tray).toEqual({ previewId: 'cosmic-muse', keepTweaks: true })
+    expect(api().tray).toEqual({ mode: 'aesthetic', previewId: 'cosmic-muse', keepTweaks: true })
   })
 
   it('PREVIEWING restyles what is painted but changes nothing saved, and is not an edit', () => {
@@ -154,5 +154,101 @@ describe('useAppearance', () => {
     act(() => api().apply())
     act(() => api().reset())
     expect(frozen.overrides['color.accent']).toBe('#123456')
+  })
+})
+
+describe('useAppearance · customizing (Batch 3)', () => {
+  it('the Customize pane edits for real: no preview, and each change is one edit', () => {
+    const { api, onChanged } = mount(plain)
+    act(() => api().open('customize'))
+    expect(api().tray?.mode).toBe('customize')
+    act(() => api().setOverride('color.accent', '#112233'))
+    expect(api().style.overrides).toEqual({ 'color.accent': '#112233' })
+    expect(api().renderStyle.overrides).toEqual({ 'color.accent': '#112233' })
+    expect(api().styleRef.current.overrides).toEqual({ 'color.accent': '#112233' })
+    expect(onChanged).toHaveBeenCalledTimes(1)
+    act(() => api().setOverride('page.pattern', 'grid'))
+    expect(onChanged).toHaveBeenCalledTimes(2)
+    expect(api().tray).not.toBeNull() // the dock stays open
+  })
+
+  it('setting the same value again is not an edit', () => {
+    const { api, onChanged } = mount(plain)
+    act(() => api().open('customize'))
+    act(() => api().setOverride('color.accent', '#112233'))
+    act(() => api().setOverride('color.accent', '#112233'))
+    expect(onChanged).toHaveBeenCalledTimes(1)
+  })
+
+  it('changing one property leaves every other tweak alone', () => {
+    const { api } = mount(tweaked)
+    act(() => api().open('customize'))
+    act(() => api().setOverride('page.pattern', 'dots'))
+    expect(api().style.overrides).toEqual({ ...tweaked.overrides, 'page.pattern': 'dots' })
+  })
+
+  it('resetting one property removes only that tweak', () => {
+    const { api, onChanged } = mount(tweaked)
+    act(() => api().open('customize'))
+    act(() => api().resetOverride('color.highlight'))
+    expect(api().style.overrides).toEqual({ 'font.body.family': "'Spectral', Georgia, serif" })
+    expect(api().style.themeId).toBe('cosmic-muse')
+    expect(onChanged).toHaveBeenCalledTimes(1)
+  })
+
+  it('resetting a property that was never changed is not an edit', () => {
+    const { api, onChanged } = mount(tweaked)
+    act(() => api().resetOverride('page.shadow'))
+    expect(onChanged).not.toHaveBeenCalled()
+  })
+
+  it('setOverrides changes several at once and null removes a tweak (borrowing a palette)', () => {
+    const { api, onChanged } = mount(tweaked)
+    act(() =>
+      api().setOverrides({
+        'color.page-bg': '#102a43',
+        'color.text': '#f0f4f8',
+        'color.highlight': null
+      })
+    )
+    expect(api().style.overrides).toEqual({
+      'font.body.family': "'Spectral', Georgia, serif",
+      'color.page-bg': '#102a43',
+      'color.text': '#f0f4f8'
+    })
+    expect(onChanged).toHaveBeenCalledTimes(1) // one palette = one edit
+  })
+
+  it('clearTweaks drops every tweak but leaves the dock open', () => {
+    const { api, onChanged } = mount(tweaked)
+    act(() => api().open('customize'))
+    act(() => api().clearTweaks())
+    expect(api().style).toEqual({ themeId: 'cosmic-muse', overrides: {} })
+    expect(api().tray).not.toBeNull()
+    expect(onChanged).toHaveBeenCalledTimes(1)
+  })
+
+  it('switching panes drops an unapplied aesthetic preview', () => {
+    const { api, onChanged } = mount(plain)
+    act(() => api().open('aesthetic'))
+    act(() => api().select('forest'))
+    expect(api().renderStyle.themeId).toBe('forest')
+    act(() => api().setMode('customize'))
+    expect(api().renderStyle).toEqual(plain)
+    act(() => api().setMode('aesthetic'))
+    expect(api().tray?.previewId).toBe('muse.plain@1')
+    expect(onChanged).not.toHaveBeenCalled()
+  })
+
+  it('never mutates the style it was given', () => {
+    const frozen = Object.freeze({
+      themeId: 'forest',
+      overrides: Object.freeze({ 'color.accent': '#123456' })
+    }) as NoteStyle
+    const { api } = mount(frozen)
+    act(() => api().setOverride('page.pattern', 'grid'))
+    act(() => api().resetOverride('color.accent'))
+    act(() => api().setOverrides({ 'color.text': '#000000' }))
+    expect(frozen.overrides).toEqual({ 'color.accent': '#123456' })
   })
 })

@@ -11,6 +11,7 @@ import { formatWordCount } from '../notebooks/formatNoteDate'
 import { buildExtensions } from './extensions'
 import { AppearanceIcon, BackIcon, RibbonIcon, TearOutIcon } from './icons'
 import { AppearanceTray } from './AppearanceTray'
+import { CustomizePanel } from './CustomizePanel'
 import { LinkBar } from './LinkBar'
 import { SaveTag } from './SaveTag'
 import {
@@ -21,6 +22,7 @@ import {
   type SessionAction
 } from './sessionReducer'
 import { Toolbar } from './Toolbar'
+import { usePresets } from '../presets/PresetsProvider'
 import { useAppearance } from './useAppearance'
 import { useWindowCloseGuard } from './useWindowCloseGuard'
 import { toPageStyle } from '../../themes/noteTheme'
@@ -60,13 +62,27 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
   // The page's look. Applying or resetting counts as an edit (so Ctrl+S, leaving and the close
   // prompt all cover it), and is saved with the content but kept apart from it.
   const appearance = useAppearance(note.style, () => apply({ type: 'edited' }))
+  const presets = usePresets()
   const styleRef = appearance.styleRef
   // When the picker closes its own buttons disappear, so hand focus back to the button that opened it.
   const closePicker = (how: () => void) => () => {
     how()
     actionsRef.current?.querySelector('button')?.focus()
   }
-  const page = useMemo(() => toPageStyle(appearance.renderStyle), [appearance.renderStyle])
+  const page = useMemo(
+    () => toPageStyle(appearance.renderStyle, presets.themes),
+    [appearance.renderStyle, presets.themes]
+  )
+
+  // The page's width is geometry, not style: it is saved with the page the same way.
+  const [width, setWidth] = useState(note.layout.width)
+  const widthRef = useRef(note.layout.width)
+  const changeWidth = (next: number) => {
+    if (next === widthRef.current) return
+    widthRef.current = next
+    setWidth(next)
+    apply({ type: 'edited' })
+  }
 
   const extensions = useMemo(() => buildExtensions(), [])
   const editor = useEditor({
@@ -121,7 +137,8 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
           expectedRevision: sessionRef.current.revision,
           title: sentTitle,
           content: editor.getJSON() as unknown as NoteDoc,
-          style: styleRef.current
+          style: styleRef.current,
+          layout: { width: widthRef.current }
         })
       } catch {
         result = { ok: false as const, error: BRIDGE_DOWN }
@@ -249,6 +266,8 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
     titleRef.current = fresh.data.title
     setTitle(fresh.data.title)
     appearance.adopt(fresh.data.style)
+    widthRef.current = fresh.data.layout.width
+    setWidth(fresh.data.layout.width)
     apply({ type: 'reloaded', revision: fresh.data.revision, savedAt: fresh.data.updatedAt })
   }
 
@@ -287,7 +306,7 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
   const status = statusOf(session)
 
   return (
-    <div className={styles.stage}>
+    <div className={styles.stage} style={{ '--page-width': `${width}px` } as CSSProperties}>
       <nav className={styles.crumbs} aria-label="Page">
         <Link to="/notebooks" className={styles.back}>
           <BackIcon /> <span>Notebooks</span>
@@ -362,6 +381,8 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
           data-role="sheet"
           data-pattern={page.pattern}
           data-frame={page.frame}
+          data-shadow={page.shadow}
+          data-checkbox={page.checkbox}
         >
           <input
             ref={titleInput}
@@ -439,17 +460,32 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
         </article>
       </div>
 
-      {appearance.tray && (
-        <AppearanceTray
-          applied={appearance.style}
-          tray={appearance.tray}
-          onSelect={appearance.select}
-          onKeepTweaks={appearance.setKeepTweaks}
-          onApply={closePicker(appearance.apply)}
-          onCancel={closePicker(appearance.cancel)}
-          onReset={closePicker(appearance.reset)}
-        />
-      )}
+      {appearance.tray &&
+        (appearance.tray.mode === 'customize' ? (
+          <CustomizePanel
+            style={appearance.style}
+            width={width}
+            onWidth={changeWidth}
+            onSet={appearance.setOverride}
+            onSetMany={appearance.setOverrides}
+            onReset={appearance.resetOverride}
+            onClearAll={appearance.clearTweaks}
+            onMode={appearance.setMode}
+            onClose={closePicker(appearance.cancel)}
+          />
+        ) : (
+          <AppearanceTray
+            applied={appearance.style}
+            tray={appearance.tray}
+            onSelect={appearance.select}
+            onKeepTweaks={appearance.setKeepTweaks}
+            onApply={closePicker(appearance.apply)}
+            onCancel={closePicker(appearance.cancel)}
+            onReset={closePicker(appearance.reset)}
+            onMode={appearance.setMode}
+            onDetached={appearance.detach}
+          />
+        ))}
 
       <p className={styles.footnote}>
         {formatWordCount(live.words)} · Ctrl+S saves · Ctrl+K adds a link · Ctrl+click opens one ·

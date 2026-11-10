@@ -2,6 +2,7 @@ import { ButtonLink, EmptyState, PageHeader } from '../../design-system'
 import { NoteList } from '../notebooks/NoteList'
 import { useNoteList } from '../notebooks/useNoteList'
 import { HeartArt } from '../notebooks/Art'
+import { FavoriteAesthetics } from './FavoriteAesthetics'
 
 export function FavoritesPage() {
   const list = useNoteList(true)
@@ -10,8 +11,9 @@ export function FavoritesPage() {
       <PageHeader
         eyebrow="Library"
         title="Favorites"
-        description="Pages you have marked with a ribbon gather here. Favorite aesthetics will join them once they can be applied (Phase 4)."
+        description="Pages you have marked with a ribbon gather here, along with the aesthetics you like best."
       />
+      <FavoriteAesthetics />
       <NoteList
         list={list}
         empty={

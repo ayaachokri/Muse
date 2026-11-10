@@ -424,3 +424,114 @@ describe('appearance (style) is stored apart from content', () => {
     expect(code(() => getNote(db, n.id))).toBe('NOT_FOUND')
   })
 })
+
+describe('creating a page in an aesthetic (from the gallery)', () => {
+  const style = { themeId: 'dark-academia', overrides: { 'color.highlight': '#a8e6cf' } }
+
+  it('stores the style the page was started with', () => {
+    const n = createNote(db, 'Fresh', undefined, style)
+    expect(n.style).toEqual(style)
+    expect(getNote(db, n.id).style).toEqual(style)
+    expect(listNotes(db)[0]).toMatchObject({ themeId: 'dark-academia', tweakCount: 1 })
+  })
+  it('without a style it is still plain paper', () => {
+    expect(createNote(db, 'Plain').style).toEqual({ themeId: 'muse.plain@1', overrides: {} })
+  })
+  it('still starts empty and unsaved-free: revision 1, empty body', () => {
+    const n = createNote(db, '', undefined, style)
+    expect(n.revision).toBe(1)
+    expect(n.content).toEqual({ type: 'doc', content: [{ type: 'paragraph' }] })
+  })
+})
+
+describe('page layout (width)', () => {
+  const stored = (id: string) =>
+    JSON.parse(
+      (db.prepare('SELECT layout_json FROM notes WHERE id = ?').get(id) as { layout_json: string })
+        .layout_json
+    )
+
+  it('a new page has the default geometry', () => {
+    expect(createNote(db, 'x').layout).toEqual({ width: 820, minHeight: 1100, showGrid: false })
+  })
+  it('saving a width stores it and returns it, keeping the other fields', () => {
+    const n = createNote(db, 'x')
+    saveNote(db, {
+      id: n.id,
+      expectedRevision: 1,
+      title: 'x',
+      content: text('a'),
+      layout: { width: 700 }
+    })
+    expect(getNote(db, n.id).layout).toEqual({ width: 700, minHeight: 1100, showGrid: false })
+    expect(stored(n.id)).toEqual({ width: 700, minHeight: 1100, showGrid: false })
+  })
+  it('a save without a layout leaves the width alone', () => {
+    const n = createNote(db, 'x')
+    saveNote(db, {
+      id: n.id,
+      expectedRevision: 1,
+      title: 'x',
+      content: text('a'),
+      layout: { width: 940 }
+    })
+    saveNote(db, { id: n.id, expectedRevision: 2, title: 'x', content: text('b') })
+    expect(getNote(db, n.id).layout.width).toBe(940)
+  })
+  it('keeps whatever else was stored in the geometry', () => {
+    const n = createNote(db, 'x')
+    db.prepare('UPDATE notes SET layout_json = ? WHERE id = ?').run(
+      JSON.stringify({ width: 820, minHeight: 1500, showGrid: true }),
+      n.id
+    )
+    saveNote(db, {
+      id: n.id,
+      expectedRevision: 1,
+      title: 'x',
+      content: text('a'),
+      layout: { width: 600 }
+    })
+    expect(stored(n.id)).toEqual({ width: 600, minHeight: 1500, showGrid: true })
+  })
+  it('a damaged stored layout is repaired on read and never stops the page opening', () => {
+    const n = createNote(db, 'x')
+    for (const garbage of ['', '{', 'null', '[]', '{"width":5}', '{"width":"wide"}']) {
+      db.prepare('UPDATE notes SET layout_json = ? WHERE id = ?').run(garbage, n.id)
+      expect(getNote(db, n.id).layout).toEqual({ width: 820, minHeight: 1100, showGrid: false })
+    }
+  })
+  it('a damaged layout is repaired by the next width save', () => {
+    const n = createNote(db, 'x')
+    db.prepare('UPDATE notes SET layout_json = ? WHERE id = ?').run('{', n.id)
+    saveNote(db, {
+      id: n.id,
+      expectedRevision: 1,
+      title: 'x',
+      content: text('a'),
+      layout: { width: 720 }
+    })
+    expect(stored(n.id)).toEqual({ width: 720, minHeight: 1100, showGrid: false })
+  })
+  it('a refused (stale) save leaves the width alone', () => {
+    const n = createNote(db, 'x')
+    saveNote(db, {
+      id: n.id,
+      expectedRevision: 1,
+      title: 'x',
+      content: text('a'),
+      layout: { width: 700 }
+    })
+    expect(
+      code(() =>
+        saveNote(db, {
+          id: n.id,
+          expectedRevision: 1,
+          title: 'x',
+          content: text('b'),
+          layout: { width: 900 }
+        })
+      )
+    ).toBe('CONFLICT')
+    expect(getNote(db, n.id).layout.width).toBe(700)
+  })
+})

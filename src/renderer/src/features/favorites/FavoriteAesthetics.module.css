@@ -1,0 +1,96 @@
+/* Favorite aesthetics: the label tags from "My presets", laid out larger, each one tap from a page. */
+.strip {
+  margin: 0 0 var(--ui-space-6);
+}
+.cap {
+  margin: 0 0 var(--ui-space-3);
+  padding-top: var(--ui-space-3);
+  border-top: 1px dashed var(--ui-border-strong);
+  font: 700 0.6875rem / 1 var(--ui-font-label);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+}
+.hint {
+  margin: 0;
+  max-width: 44rem;
+  color: var(--ui-text-muted);
+}
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 12px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tag {
+  position: relative;
+  /* two rows: the swatch and the whole name on top, what you can do with it beneath */
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+  padding: 11px 8px 7px 30px;
+  background: var(--ui-surface-raised);
+  border: 1.5px solid var(--ui-border-strong);
+  border-radius: 3px 12px 12px 3px;
+  box-shadow: 0 3px 0 var(--ui-border-strong);
+}
+.tag::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 16px;
+  width: 9px;
+  height: 9px;
+  background: var(--ui-surface-sunken);
+  border: 1.5px solid var(--ui-border-strong);
+  border-radius: 50%;
+}
+.chips {
+  flex: 0 0 auto;
+  display: inline-flex;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.3);
+}
+.chips i {
+  display: block;
+  width: 7px;
+}
+.who {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.name {
+  overflow-wrap: anywhere;
+  font: 600 var(--ui-text-md) / 1.2 var(--ui-font-label);
+  color: var(--ui-text);
+}
+.kind {
+  font: 700 0.5625rem / 1 var(--ui-font-label);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+}
+.actions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-right: -2px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--ui-border-strong);
+}
+.error {
+  margin: var(--ui-space-2) 0 0;
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
+  color: var(--ui-danger, var(--ui-accent-strong));
+}

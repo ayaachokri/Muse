@@ -13,6 +13,15 @@ import type {
   NotesListRequest,
   NotesListResponse
 } from '../model/notes'
+import type {
+  ThemeCreateRequest,
+  ThemeDeleteRequest,
+  ThemeDeleteResponse,
+  ThemeSetFavoriteRequest,
+  ThemeSetFavoriteResponse,
+  ThemesListResponse,
+  UserTheme
+} from '../model/userTheme'
 import type { WindowCloseResponseRequest, WindowSetDirtyRequest } from '../model/windowClose'
 import type { IpcResult } from './result'
 
@@ -48,5 +57,14 @@ export interface MuseApi {
     /** Moves the note out of sight (soft delete). The row stays in the database. */
     delete(req: NoteDeleteRequest): Promise<IpcResult<NoteDeleteResponse>>
     setFavorite(req: NoteSetFavoriteRequest): Promise<IpcResult<NoteSetFavoriteResponse>>
+  }
+  themes: {
+    /** Saved presets (newest first) and the built-in aesthetics the person has favorited. */
+    list(): Promise<IpcResult<ThemesListResponse>>
+    create(req: ThemeCreateRequest): Promise<IpcResult<UserTheme>>
+    /** Pages that used the preset keep its look: they carry its values as their own tweaks. */
+    delete(req: ThemeDeleteRequest): Promise<IpcResult<ThemeDeleteResponse>>
+    /** Favorite a built-in aesthetic (by slug) or a saved preset. */
+    setFavorite(req: ThemeSetFavoriteRequest): Promise<IpcResult<ThemeSetFavoriteResponse>>
   }
 }

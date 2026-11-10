@@ -12,7 +12,11 @@ export const Channels = {
   notesCreate: 'notes:create',
   notesSave: 'notes:save',
   notesDelete: 'notes:delete',
-  notesSetFavorite: 'notes:setFavorite'
+  notesSetFavorite: 'notes:setFavorite',
+  themesList: 'themes:list',
+  themesCreate: 'themes:create',
+  themesDelete: 'themes:delete',
+  themesSetFavorite: 'themes:setFavorite'
 } as const
 
 export type ChannelName = (typeof Channels)[keyof typeof Channels]

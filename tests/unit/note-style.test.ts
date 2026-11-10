@@ -13,6 +13,7 @@ import {
   BULLET_OPTIONS,
   FONT_CHOICES,
   FONT_STACKS,
+  OVERRIDE_ONLY_TOKENS,
   TOKEN_CATALOG,
   getTokenDef
 } from '../../src/shared/model/tokenCatalog'
@@ -322,8 +323,94 @@ describe('the catalog specs agree with the real presets (so every preset value c
     expect(FONT_STACKS.size).toBe(FONT_CHOICES.length)
     for (const f of FONT_CHOICES) expect(f.stack).toMatch(/^[A-Za-z0-9 ,'-]+$/)
   })
-  it('every token has a spec, and the catalog is unchanged in size (25 tokens)', () => {
-    expect(TOKEN_CATALOG).toHaveLength(25)
+  it('every token has a spec; the original 25 are still there with their defaults (39 now)', () => {
+    expect(TOKEN_CATALOG).toHaveLength(39)
     for (const t of TOKEN_CATALOG) expect(getTokenDef(t.path)?.spec).toBeDefined()
+    const original = {
+      'color.page-bg': '#fbf9f4',
+      'color.text': '#25222a',
+      'color.accent': '#b5472d',
+      'font.h1.size': '8cqw',
+      'font.body.size': '4.4cqw',
+      'page.radius': '1cqw',
+      'page.pattern': 'none',
+      'decor.divider': 'thin',
+      'decor.bullet': '"•"'
+    }
+    for (const [path, def] of Object.entries(original))
+      expect(getTokenDef(path), path).toMatchObject({ default: def })
+  })
+  it('paths are unique', () => {
+    const all = [...TOKEN_CATALOG.map((t) => t.path), ...OVERRIDE_ONLY_TOKENS.map((t) => t.path)]
+    expect(new Set(all).size).toBe(all.length)
+  })
+})
+
+describe('the tokens added in Phase 4 · Batch 3', () => {
+  it('accept the values their controls produce', () => {
+    ok('font.body.weight', '500')
+    ok('font.body.line', '1.85')
+    ok('font.body.tracking', '0.02em')
+    ok('font.body.tracking', '-0.02em')
+    ok('font.body.gap', '1.2em')
+    ok('font.h1.style', 'italic')
+    ok('font.h1.tracking', '0.1em')
+    ok('font.scale.h1', '0.9')
+    ok('font.scale.h3', '0.35')
+    ok('font.code.family', FRAUNCES)
+    ok('page.padding-x', '20cqw')
+    ok('page.padding-y', '8.5cqw')
+    ok('page.shadow', 'lifted')
+    ok('decor.checkbox', 'round')
+  })
+  it('refuse out-of-range, wrong-unit and smuggled values', () => {
+    bad('font.body.tracking', '0.2em')
+    bad('font.body.tracking', '-0.1em')
+    bad('font.body.tracking', '2px')
+    bad('font.body.tracking', '0.02cqw')
+    bad('font.body.gap', '0.1em')
+    bad('font.body.gap', '0.85em; x')
+    bad('font.body.line', '3')
+    bad('font.body.weight', '800')
+    bad('font.h1.style', 'oblique')
+    bad('font.scale.h1', '2')
+    bad('page.padding-x', '40cqw')
+    bad('page.padding-x', '16px')
+    bad('page.shadow', 'drop-shadow(0 0 9px red)')
+    bad('decor.checkbox', 'star')
+  })
+  it('the defaults reproduce the Phase 4 · Batch 2 page exactly (line height 1.7, 64×56px margins, soft shadow)', () => {
+    expect(getTokenDef('font.body.line')).toMatchObject({ default: '1.7' })
+    expect(getTokenDef('page.padding-x')).toMatchObject({ default: '16cqw' }) // 64px
+    expect(getTokenDef('page.padding-y')).toMatchObject({ default: '14cqw' }) // 56px
+    expect(getTokenDef('page.shadow')).toMatchObject({ default: 'soft' })
+    expect(getTokenDef('font.body.gap')).toMatchObject({ default: '0.85em' })
+    expect(getTokenDef('font.scale.h1')).toMatchObject({ default: '0.8' })
+    expect(getTokenDef('font.scale.h2')).toMatchObject({ default: '0.64' })
+    expect(getTokenDef('font.scale.h3')).toMatchObject({ default: '0.5' })
+  })
+})
+
+describe('override-only colours (link, selection, code background)', () => {
+  it('are not in the catalog (they have no default) but are accepted as overrides', () => {
+    expect(OVERRIDE_ONLY_TOKENS.map((t) => t.path).sort()).toEqual([
+      'color.code-bg',
+      'color.link',
+      'color.selection'
+    ])
+    for (const t of OVERRIDE_ONLY_TOKENS) {
+      expect(TOKEN_CATALOG.some((c) => c.path === t.path)).toBe(false)
+      ok(t.path, '#2e7d32')
+      bad(t.path, 'red')
+      bad(t.path, 'url(x)')
+    }
+  })
+  it('a style carrying them validates', () => {
+    expect(
+      validateNoteStyle({
+        themeId: 'forest',
+        overrides: { 'color.link': '#123456', 'color.selection': '#abcdef' }
+      })
+    ).toBeNull()
   })
 })

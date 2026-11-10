@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { PLAIN_THEME_ID } from '../../src/shared/model/noteStyle'
+import { PLAIN_THEME_ID, validateNoteStyle } from '../../src/shared/model/noteStyle'
+import { HEADING_FONTS, scaleCqw } from '../../src/renderer/src/themes/fonts'
 import { TOKEN_DEFAULTS } from '../../src/renderer/src/themes/catalog'
 import { contrastRatio } from '../../src/renderer/src/themes/contrast'
 import {
@@ -15,6 +16,7 @@ import {
   resetTweaks,
   resolveNoteTokens,
   sameStyle,
+  styleForNewPage,
   toPageCssVars,
   toPageStyle
 } from '../../src/renderer/src/themes/noteTheme'
@@ -326,5 +328,59 @@ describe('describeMaterials (what a real page gets)', () => {
       resolveNoteTokens({ themeId: 'forest', overrides: { 'page.pattern': 'grid' } })
     )
     expect(m).toContain('grid')
+  })
+})
+
+describe('styleForNewPage (starting a page from the gallery)', () => {
+  it('is just the aesthetic when nothing was tweaked', () => {
+    expect(styleForNewPage('ocean', {})).toEqual({ themeId: 'ocean', overrides: {} })
+  })
+  it('carries valid Mix-it tweaks onto the new page', () => {
+    const font = HEADING_FONTS[0]!.stack
+    const s = styleForNewPage('forest', {
+      'font.h1.family': font,
+      'color.highlight': '#a8e6cf',
+      'color.highlight-text': '#25222a'
+    })
+    expect(s.overrides).toEqual({
+      'font.h1.family': font,
+      'color.highlight': '#a8e6cf',
+      'color.highlight-text': '#25222a'
+    })
+  })
+  it('clamps a heading size that the font scaling pushed out of range, instead of losing it', () => {
+    const s = styleForNewPage('music', { 'font.h1.size': '22.95cqw' })
+    expect(s.overrides['font.h1.size']).toBe('18cqw')
+    expect(styleForNewPage('music', { 'font.h1.size': '1.2cqw' }).overrides['font.h1.size']).toBe(
+      '4cqw'
+    )
+  })
+  it('drops anything that is not a valid tweak (unknown tokens, bad values, read-only tokens, undefined)', () => {
+    const s = styleForNewPage('forest', {
+      'color.accent': 'red',
+      'made.up': '#fff',
+      'object.sticky.shadow': '0 0 4px #000',
+      'font.h1.family': 'Comic Sans MS',
+      'color.highlight': undefined,
+      'page.pattern': 'url(x)'
+    })
+    expect(s.overrides).toEqual({})
+  })
+  it('always produces a style the main process will accept — for every font and extreme size', () => {
+    for (const f of HEADING_FONTS) {
+      for (const base of ['3.9cqw', '9.6cqw', '17cqw']) {
+        const size = scaleCqw(base, f.factor)
+        const s = styleForNewPage('cosmic-muse', {
+          'font.h1.family': f.stack,
+          'font.h1.size': size
+        })
+        expect(validateNoteStyle(s), `${f.name} ${size}`).toBeNull()
+      }
+    }
+  })
+  it('does not mutate what it is given', () => {
+    const tweaks = Object.freeze({ 'font.h1.size': '22cqw' })
+    expect(() => styleForNewPage('music', tweaks)).not.toThrow()
+    expect(tweaks['font.h1.size']).toBe('22cqw')
   })
 })
