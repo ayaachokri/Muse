@@ -9,7 +9,7 @@ This follows your project brief. Earlier internal milestone names (M2.1, "batch 
 | 2     | Design system and aesthetic gallery (14 art-directed aesthetics, Home, title bar, Paper/Ink) | ✅ Done — all three batches approved by you              |
 | 3     | Rich-text note editor (TipTap) and basic note management                                     | ✅ Done — confirmed by you                               |
 | 4     | Typography, colours, backgrounds and page customization (applying aesthetics to real notes)  | ✅ Done — tested and approved by you                     |
-| 5     | Movable, resizable and layered photos, stickers and sticky notes                             | 🚧 In progress — 5a–5b done (see `PHASE_5_DECISIONS.md`) |
+| 5     | Movable, resizable and layered photos, stickers and sticky notes                             | 🚧 In progress — 5a–5c done (see `PHASE_5_DECISIONS.md`) |
 | 6     | Local persistence, search, recovery, export and remaining functionality                      | Planned                                                  |
 | 7     | Testing, polish and packaging of the Windows application                                     | Planned                                                  |
 

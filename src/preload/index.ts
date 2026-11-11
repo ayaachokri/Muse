@@ -44,6 +44,11 @@ const api: MuseApi = {
     create: (req) => ipcRenderer.invoke(Channels.themesCreate, req),
     delete: (req) => ipcRenderer.invoke(Channels.themesDelete, req),
     setFavorite: (req) => ipcRenderer.invoke(Channels.themesSetFavorite, req)
+  },
+  assets: {
+    importFromDialog: () => ipcRenderer.invoke(Channels.assetsImportFromDialog),
+    importBytes: (req) => ipcRenderer.invoke(Channels.assetsImportBytes, req),
+    getInfo: (req) => ipcRenderer.invoke(Channels.assetsGetInfo, req)
   }
 }
 

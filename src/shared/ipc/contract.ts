@@ -7,6 +7,12 @@ import {
   SettingWriteSchema
 } from '../model/settings'
 import {
+  AssetInfoSchema,
+  AssetsGetInfoRequestSchema,
+  AssetsImportBytesRequestSchema,
+  AssetsImportResponseSchema
+} from '../model/assets'
+import {
   NoteCreateRequestSchema,
   NoteDeleteRequestSchema,
   NoteDeleteResponseSchema,
@@ -89,7 +95,13 @@ export const contract = {
   [Channels.themesSetFavorite]: {
     req: ThemeSetFavoriteRequestSchema,
     res: ThemeSetFavoriteResponseSchema
-  }
+  },
+  [Channels.assetsImportBytes]: {
+    req: AssetsImportBytesRequestSchema,
+    res: AssetsImportResponseSchema
+  },
+  [Channels.assetsImportFromDialog]: { req: z.undefined(), res: AssetsImportResponseSchema },
+  [Channels.assetsGetInfo]: { req: AssetsGetInfoRequestSchema, res: AssetInfoSchema }
 } as const
 
 export type Channel = keyof typeof contract

@@ -1,6 +1,7 @@
-import { app, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { Channels } from '@shared/ipc/channels'
 import type { Channel } from '@shared/ipc/contract'
+import { getAssetInfo, importBytesResponse, importFiles } from '../assets/import'
 import type { Db } from '../db/connection'
 import { getDbHealth } from '../db/health'
 import { createNote, deleteNote, getNote, listNotes, saveNote, setNoteFavorite } from '../db/notes'
@@ -25,7 +26,7 @@ function handle<C extends Channel>(channel: C, handler: Handler<C>): void {
   )
 }
 
-export function registerIpc(db: Db): void {
+export function registerIpc(db: Db, assetsDir: string): void {
   handle(Channels.appInfo, () => ({
     name: app.getName(),
     version: app.getVersion(),
@@ -68,4 +69,24 @@ export function registerIpc(db: Db): void {
   handle(Channels.themesCreate, (req) => createTheme(db, req))
   handle(Channels.themesDelete, ({ id }) => deleteTheme(db, id))
   handle(Channels.themesSetFavorite, ({ themeId, value }) => setThemeFavorite(db, themeId, value))
+
+  handle(Channels.assetsImportBytes, ({ name, bytes }) =>
+    importBytesResponse(db, assetsDir, name, bytes)
+  )
+  handle(Channels.assetsGetInfo, ({ id }) => getAssetInfo(db, assetsDir, id))
+  handle(Channels.assetsImportFromDialog, async () => {
+    const options = {
+      title: 'Add pictures',
+      properties: ['openFile' as const, 'multiSelections' as const],
+      filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp'] }]
+    }
+    const win = BrowserWindow.getFocusedWindow()
+    const picked = win
+      ? await dialog.showOpenDialog(win, options)
+      : await dialog.showOpenDialog(options)
+    if (picked.canceled || picked.filePaths.length === 0) {
+      return { imported: [], rejected: [], canceled: true }
+    }
+    return importFiles(db, assetsDir, picked.filePaths)
+  })
 }

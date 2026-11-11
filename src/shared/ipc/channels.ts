@@ -16,7 +16,10 @@ export const Channels = {
   themesList: 'themes:list',
   themesCreate: 'themes:create',
   themesDelete: 'themes:delete',
-  themesSetFavorite: 'themes:setFavorite'
+  themesSetFavorite: 'themes:setFavorite',
+  assetsImportBytes: 'assets:importBytes',
+  assetsImportFromDialog: 'assets:importFromDialog',
+  assetsGetInfo: 'assets:getInfo'
 } as const
 
 export type ChannelName = (typeof Channels)[keyof typeof Channels]

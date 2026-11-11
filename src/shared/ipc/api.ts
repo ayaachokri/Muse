@@ -1,6 +1,12 @@
 import type { AppInfo, DbHealth } from './contract'
 import type { AppTheme, SettingKey, SettingRead, SettingWrite } from '../model/settings'
 import type {
+  AssetInfo,
+  AssetsGetInfoRequest,
+  AssetsImportBytesRequest,
+  AssetsImportResponse
+} from '../model/assets'
+import type {
   Note,
   NoteCreateRequest,
   NoteDeleteRequest,
@@ -66,5 +72,12 @@ export interface MuseApi {
     delete(req: ThemeDeleteRequest): Promise<IpcResult<ThemeDeleteResponse>>
     /** Favorite a built-in aesthetic (by slug) or a saved preset. */
     setFavorite(req: ThemeSetFavoriteRequest): Promise<IpcResult<ThemeSetFavoriteResponse>>
+  }
+  assets: {
+    /** MUSE opens the file picker itself; the page never supplies a path. */
+    importFromDialog(): Promise<IpcResult<AssetsImportResponse>>
+    /** Dropped or pasted pictures, as bytes. Files are identified by content, not by name. */
+    importBytes(req: AssetsImportBytesRequest): Promise<IpcResult<AssetsImportResponse>>
+    getInfo(req: AssetsGetInfoRequest): Promise<IpcResult<AssetInfo>>
   }
 }

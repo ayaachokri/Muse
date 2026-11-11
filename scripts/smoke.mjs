@@ -114,9 +114,9 @@ try {
     )) === true
   )
   check(
-    'window.muse exposes only {app, db, notes, settings, themes, window}',
+    'window.muse exposes only {app, assets, db, notes, settings, themes, window}',
     JSON.stringify(await page.evaluate('Object.keys(window.muse).sort()')) ===
-      '["app","db","notes","settings","themes","window"]'
+      '["app","assets","db","notes","settings","themes","window"]'
   )
   check(
     'custom title bar: the page provides a window-drag strip',
@@ -1017,6 +1017,63 @@ try {
     check(
       'objects: CSS in a style and out-of-range positions are rejected',
       smuggled?.ok === false && offPage?.ok === false
+    )
+  }
+
+  // Importing pictures (Phase 5 · 5c): identified by content in main, stored once by hash.
+  {
+    const GIF_B64 = 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' // a 1x1 GIF
+    const send = (name, b64) =>
+      page.evaluate(
+        `(() => { const b = Uint8Array.from(atob(${JSON.stringify(b64)}), c => c.charCodeAt(0)); return window.muse.assets.importBytes({ name: ${JSON.stringify(name)}, bytes: b }) })()`
+      )
+    const first = await send('C:\\Users\\me\\dot.png', GIF_B64)
+    const info = first?.data?.imported?.[0]
+    check(
+      'assets: a dropped picture is identified by content (a GIF named .png) and named without its folder',
+      first?.ok === true &&
+        info?.mime === 'image/gif' &&
+        info.width === 1 &&
+        info.height === 1 &&
+        info.name === 'dot.png' &&
+        info.missing === false,
+      JSON.stringify(first)
+    )
+    check(
+      'assets: the imported picture renders through muse-asset://',
+      (await loadsAsImage(`muse-asset://${info?.id}`)) === 1
+    )
+    const second = await send('again.gif', GIF_B64)
+    const countDb = new Database(join(userData, 'muse.db'), { readonly: true })
+    const stored = countDb.prepare('SELECT COUNT(*) AS c FROM assets WHERE id = ?').get(info?.id).c
+    countDb.close()
+    check(
+      'assets: importing the same picture again stores it once',
+      second?.data?.imported?.[0]?.id === info?.id && stored === 1
+    )
+    const notImage = await send(
+      'notes.png',
+      Buffer.from('this is not a picture').toString('base64')
+    )
+    check(
+      'assets: a file that is not a picture is refused with a reason and not stored',
+      notImage?.ok === true &&
+        notImage.data.imported.length === 0 &&
+        /not a PNG/.test(notImage.data.rejected[0]?.reason ?? '')
+    )
+    const viaPath = await page.evaluate(
+      `window.muse.assets.importBytes({ name: 'x', bytes: new Uint8Array(4), path: 'C:\\\\Windows\\\\win.ini' })`
+    )
+    const badId = await page.evaluate(`window.muse.assets.getInfo({ id: '../../etc/passwd' })`)
+    const known = await page.evaluate(
+      `window.muse.assets.getInfo({ id: ${JSON.stringify(info?.id)} })`
+    )
+    check(
+      'assets: a file path in the request or a non-hash id is rejected; getInfo reports the picture',
+      viaPath?.ok === false &&
+        badId?.ok === false &&
+        known?.data?.id === info?.id &&
+        known.data.missing === false
     )
   }
 

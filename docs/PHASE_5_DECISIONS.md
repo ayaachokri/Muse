@@ -46,6 +46,20 @@ Code: `src/shared/model/objects.ts`, `notes:get` / `notes:save` in `src/main/db/
 - **Asset references** are rewritten inside the save transaction. An image whose file is missing from the asset store does **not** block the save (the object is kept and no reference is recorded), so a lost file can never cost someone their work. The editor will show a placeholder for it.
 - Not in the model yet: image `crop`.
 
+## 5c — importing pictures (done)
+
+Code: `src/main/assets/{sniff,import}.ts`, `src/shared/model/assets.ts`, three `assets:*` channels (`importFromDialog`, `importBytes`, `getInfo`) behind `window.muse.assets`.
+
+- **Main does the work, the page never names a file.** The picker is opened by main; dropped or pasted pictures arrive as bytes. A request carrying a path is rejected by validation.
+- **What a file is comes from its bytes.** PNG, JPEG, GIF and WebP are recognised from their headers, which also give the size in pixels. The file name and any claimed type are ignored (a GIF called `.png` is stored as a GIF).
+- **The original is kept untouched** (no recompressing, no downscaling). Files are stored as `assets/<first two hex>/<sha256>.<ext>`, written through a temporary file and renamed, so a crash cannot leave half a picture. The same picture imported twice is stored once and keeps its first name.
+- **Limits:** 25 MB per file; at most 16 384 px on a side and 100 megapixels (a guard against decompression bombs); 20 files per picker selection. Picker files are checked on disk first, so an oversize file is refused without being read into memory.
+- **A refusal is a normal answer, not an error.** Each file that is not imported comes back with its name (never its folder) and a plain reason, so one bad file never stops the others.
+- **Missing files are visible.** `getInfo` reports `missing: true` when the library knows a picture but its file is gone, and importing it again restores the file.
+- **Not done, on purpose:** SVG import (a text format that needs its own safety rules; bundled stickers are a separate path), thumbnails (images are shown directly; revisit in 5i if 200 images are slow), and removing pictures that no page uses (Phase 6).
+- **Known limits:** only the header is read, so a file with a valid header and a damaged body is stored and shows as a broken picture. Pictures imported but never placed stay on disk until Phase 6 cleanup.
+- **Not verified in the sandbox:** the native file picker itself. Its file-handling loop is unit-tested; the dialog call needs a check on your PC.
+
 ## Planned limits and open points
 
 - **Multi-select (proposal, to confirm in 5e):** move, rotate about the group's centre, and uniform scale. No non-uniform group scaling when members have different rotations, because it would shear them.
@@ -59,7 +73,7 @@ Code: `src/shared/model/objects.ts`, `notes:get` / `notes:save` in `src/main/db/
 | ---- | ----------------------------------------------------------------------------------------------------------------------- |
 | 5a   | Transform maths and this record (done)                                                                                  |
 | 5b   | Object model, Zod schemas, `objects` in `notes:get` / `notes:save`, `asset_refs` in the save transaction. No UI. (done) |
-| 5c   | Asset import (`assets:*` channels, hash, type sniffing, size limit, files in `userData/assets`)                         |
+| 5c   | Asset import (`assets:*` channels, hash, type sniffing, size limit, files in `userData/assets`) (done)                  |
 | 5d   | Object layer in the editor, zoom control, selecting and moving                                                          |
 | 5e   | Resize, rotate, multi-select, marquee                                                                                   |
 | 5f   | Layering (above/below text), Arrange mode, lock, align, snapping, keyboard equivalents                                  |

@@ -44,8 +44,9 @@ if (!app.requestSingleInstanceLock()) {
         return
       }
 
-      registerAssetProtocol(db, join(userData, 'assets'))
-      registerIpc(db)
+      const assetsDir = join(userData, 'assets')
+      registerAssetProtocol(db, assetsDir)
+      registerIpc(db, assetsDir)
       const saved = AppThemeSchema.safeParse(getSetting(db, 'app.theme'))
       mainWindow = createMainWindow(saved.success ? saved.data : DEFAULT_APP_THEME)
       mainWindow.on('closed', () => (mainWindow = null))
