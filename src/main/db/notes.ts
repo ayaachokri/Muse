@@ -14,6 +14,12 @@ import {
 import { EMPTY_NOTE_DOC, summarizeNoteDoc } from '@shared/model/noteDoc'
 import { parseStoredLayout } from '@shared/model/noteLayout'
 import {
+  OBJECT_LIMITS,
+  collectAssetIds,
+  parseStoredObjects,
+  type SceneObject
+} from '@shared/model/objects'
+import {
   DEFAULT_NOTE_STYLE,
   MAX_STYLE_BYTES,
   parseStoredStyle,
@@ -42,6 +48,7 @@ interface SummaryRow {
 interface NoteRow extends SummaryRow {
   content_json: string
   layout_json: string
+  objects_json: string
   revision: number
 }
 
@@ -92,7 +99,7 @@ export function listNotes(
 export function getNote(db: Db, id: string): Note {
   const row = db
     .prepare(
-      `SELECT ${SUMMARY_COLUMNS}, content_json, layout_json, revision FROM notes WHERE id = ? AND deleted_at IS NULL`
+      `SELECT ${SUMMARY_COLUMNS}, content_json, layout_json, objects_json, revision FROM notes WHERE id = ? AND deleted_at IS NULL`
     )
     .get(id) as NoteRow | undefined
   if (!row) throw notFound()
@@ -110,6 +117,7 @@ export function getNote(db: Db, id: string): Note {
     content: content as Note['content'],
     style,
     layout: parseStoredLayout(row.layout_json).layout,
+    objects: parseStoredObjects(row.objects_json).objects,
     revision: row.revision
   }
 }
@@ -147,6 +155,21 @@ export function createNote(
   return getNote(db, id)
 }
 
+/**
+ * Record which imported files a page uses. Runs inside the save transaction, so the list can
+ * never disagree with the objects. A file the store does not know (deleted, or never imported)
+ * is NOT recorded and does not block the save: the object keeps its id, and the page shows a
+ * placeholder rather than the person losing their work to a failed save.
+ */
+function syncAssetRefs(db: Db, noteId: string, objects: readonly SceneObject[]): void {
+  db.prepare('DELETE FROM asset_refs WHERE note_id = ?').run(noteId)
+  const known = db.prepare('SELECT 1 FROM assets WHERE id = ?')
+  const insert = db.prepare('INSERT INTO asset_refs (note_id, asset_id) VALUES (?, ?)')
+  for (const assetId of collectAssetIds(objects)) {
+    if (known.get(assetId)) insert.run(noteId, assetId)
+  }
+}
+
 export function saveNote(db: Db, req: NoteSaveRequest, now: number = Date.now()): NoteSaveResult {
   const contentJson = JSON.stringify(req.content)
   if (Buffer.byteLength(contentJson, 'utf8') > NOTE_CONTENT_MAX_BYTES) {
@@ -156,6 +179,11 @@ export function saveNote(db: Db, req: NoteSaveRequest, now: number = Date.now())
   const styleJson = req.style === undefined ? null : JSON.stringify(req.style)
   if (styleJson !== null && Buffer.byteLength(styleJson, 'utf8') > MAX_STYLE_BYTES) {
     throw new IpcException('VALIDATION', 'This page’s appearance settings are too large to save.')
+  }
+  // Objects are saved with the page. Left out = unchanged; present = replaces them all.
+  const objectsJson = req.objects === undefined ? null : JSON.stringify(req.objects)
+  if (objectsJson !== null && Buffer.byteLength(objectsJson, 'utf8') > OBJECT_LIMITS.maxBytes) {
+    throw new IpcException('VALIDATION', 'The objects on this page are too large to save.')
   }
   const title = req.title.trim()
   const { plainText, excerpt, wordCount } = summarizeNoteDoc(req.content)
@@ -175,6 +203,7 @@ export function saveNote(db: Db, req: NoteSaveRequest, now: number = Date.now())
             SET title = ?, content_json = ?, plain_text = ?, excerpt = ?, word_count = ?,
                 style_json = COALESCE(?, style_json),
                 layout_json = COALESCE(?, layout_json),
+                objects_json = COALESCE(?, objects_json),
                 revision = revision + 1, updated_at = ?
           WHERE id = ? AND deleted_at IS NULL AND revision = ?`
       )
@@ -186,6 +215,7 @@ export function saveNote(db: Db, req: NoteSaveRequest, now: number = Date.now())
         wordCount,
         styleJson,
         layoutJson,
+        objectsJson,
         now,
         req.id,
         req.expectedRevision
@@ -200,6 +230,8 @@ export function saveNote(db: Db, req: NoteSaveRequest, now: number = Date.now())
         'This note was changed somewhere else. Reload it before saving again.'
       )
     }
+
+    if (req.objects !== undefined) syncAssetRefs(db, req.id, req.objects)
 
     const row = db.prepare('SELECT seq FROM notes WHERE id = ?').get(req.id) as { seq: number }
     reindex(db, row.seq, req.id, title, plainText)

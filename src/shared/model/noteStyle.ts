@@ -27,7 +27,7 @@ export const DEFAULT_NOTE_STYLE: NoteStyle = { themeId: PLAIN_THEME_ID, override
 
 /** Built-in presets use slugs ('cosmic-muse'); the plain page and user presets use ids like these. */
 const THEME_ID = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,99}$/
-const HEX_COLOR = /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/
+export const HEX_COLOR = /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/
 const CQW_LENGTH = /^(\d{1,3}(?:\.\d{1,3})?)cqw$/
 const EM_LENGTH = /^(-?\d{1,2}(?:\.\d{1,3})?)em$/
 const PLAIN_NUMBER = /^\d{1,4}(?:\.\d{1,3})?$/

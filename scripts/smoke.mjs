@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { mkdtempSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -953,6 +953,72 @@ try {
     'valid asset renders through muse-asset:// (1x1 PNG)',
     (await loadsAsImage(`muse-asset://${hash}`)) === 1
   )
+
+  // Objects (Phase 5 · 5b): saved with the page, validated at the boundary, references recorded.
+  {
+    const para = (text) => ({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text }] }]
+    })
+    const geometry = { x: 40, y: 60, w: 180, h: 120, rotation: 12.5, locked: false, opacity: 1 }
+    const sticky = {
+      id: randomUUID(),
+      kind: 'sticky',
+      layer: 'above',
+      ...geometry,
+      style: { fill: '#fde68a', shadow: 'lifted' },
+      text: para('remember')
+    }
+    const photo = {
+      id: randomUUID(),
+      kind: 'image',
+      layer: 'below',
+      ...geometry,
+      style: {},
+      source: { type: 'asset', id: hash },
+      fit: 'cover',
+      frame: 'polaroid'
+    }
+    const callObj = (expr) => page.evaluate(expr)
+    const made = await callObj(`window.muse.notes.create({ title: 'Objects page' })`)
+    const oid = made?.data?.id
+    const base = { id: oid, expectedRevision: 1, title: 'Objects page', content: para('body') }
+    const withObjects = await callObj(
+      `window.muse.notes.save(${JSON.stringify({ ...base, objects: [sticky, photo] })})`
+    )
+    const again = await callObj(`window.muse.notes.get({ id: ${JSON.stringify(oid)} })`)
+    check(
+      'objects: saved with the page and read back identically, in order',
+      withObjects?.ok === true &&
+        JSON.stringify(again?.data?.objects) === JSON.stringify([sticky, photo]),
+      JSON.stringify(withObjects)
+    )
+    const refDb = new Database(join(userData, 'muse.db'), { readonly: true })
+    const refRows = refDb.prepare('SELECT asset_id FROM asset_refs WHERE note_id = ?').all(oid)
+    refDb.close()
+    check(
+      'objects: the imported image is recorded in asset_refs',
+      refRows.length === 1 && refRows[0].asset_id === hash
+    )
+    const textOnly = await callObj(
+      `window.muse.notes.save(${JSON.stringify({ ...base, expectedRevision: 2, content: para('edited') })})`
+    )
+    const afterText = await callObj(`window.muse.notes.get({ id: ${JSON.stringify(oid)} })`)
+    check(
+      'objects: a save that leaves them out keeps them',
+      textOnly?.ok === true && afterText?.data?.objects?.length === 2
+    )
+    const smuggled = await callObj(
+      `window.muse.notes.save(${JSON.stringify({ ...base, expectedRevision: 3, objects: [{ ...sticky, style: { fill: 'url(https://evil.example/x)' } }] })})`
+    )
+    const offPage = await callObj(
+      `window.muse.notes.save(${JSON.stringify({ ...base, expectedRevision: 3, objects: [{ ...sticky, x: 99999 }] })})`
+    )
+    check(
+      'objects: CSS in a style and out-of-range positions are rejected',
+      smuggled?.ok === false && offPage?.ok === false
+    )
+  }
 
   const popup = await page.evaluate(
     '(() => { const w = window.open("https://example.com"); return w === null })()'

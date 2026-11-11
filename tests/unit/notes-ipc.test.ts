@@ -248,6 +248,7 @@ describe('notes:create with a style (starting a page from the gallery)', () => {
       content: { type: 'doc' as const },
       style: { themeId: 'forest', overrides: {} },
       layout: { width: 820, minHeight: 1100, showGrid: false },
+      objects: [],
       revision: 1
     })
     for (const raw of [

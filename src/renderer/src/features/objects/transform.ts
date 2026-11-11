@@ -10,6 +10,8 @@
  *   call `screenToPageDelta` / `pointerToPage` once, at the edge, with the current zoom.
  */
 
+import { OBJECT_LIMITS } from '@shared/model/objects'
+
 export interface Point {
   x: number
   y: number
@@ -41,7 +43,12 @@ export const HANDLE_SIGNS: Readonly<
 }
 
 /** From docs/DATA_MODEL.md §11. */
-export const LIMITS = { minSize: 8, maxSize: 8000, minPos: -2000, maxPos: 20000 } as const
+export const LIMITS = {
+  minSize: OBJECT_LIMITS.minSize,
+  maxSize: OBJECT_LIMITS.maxSize,
+  minPos: OBJECT_LIMITS.minPos,
+  maxPos: OBJECT_LIMITS.maxPos
+} as const
 
 export const ZOOM = { min: 0.5, max: 2, default: 1 } as const
 

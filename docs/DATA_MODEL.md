@@ -273,6 +273,11 @@ export interface ShapeObject extends ObjectBase {
 
 export type SceneObject = StickyObject | TextBoxObject | StickerObject | ImageObject | ShapeObject
 
+// NOTE (Phase 5b): the model as built is in src/shared/model/objects.ts and differs from the
+// sketch above: an object's look is a small typed `style` (fill, stroke, shadow name, radius,
+// font, ...) instead of a TokenMap, sticky colour is `style.fill` (left out = the aesthetic's
+// sticky colour), shapes use `style` too, and `crop` is not implemented yet.
+
 /** Where pixels come from. Bundled stickers vs imported user assets. */
 export type AssetSource =
   | { type: 'builtin'; id: string } // resources/stickers/registry.json

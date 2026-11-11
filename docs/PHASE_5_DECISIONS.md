@@ -34,6 +34,18 @@ Authoritative numbering is `PHASES.md`. The "Phase 8" object layer in `ROADMAP.m
 
 **Not verified yet:** real pointer behaviour in Electron (caret and text selection staying untouched while dragging), 200-object drag smoothness, and anything involving the screen.
 
+## 5b — object model and saving (done)
+
+Code: `src/shared/model/objects.ts`, `notes:get` / `notes:save` in `src/main/db/notes.ts`. No migration: `notes.objects_json`, `assets` and `asset_refs` already existed.
+
+- **A typed `style`, not a token map.** An object's look is a small fixed set of fields (fill, stroke, stroke width and style, named shadow, radius, text colour, bundled font, font size, alignment), each checked against a range or allow-list. This replaces the `TokenMap` sketched in `DATA_MODEL.md`, which would have let any catalog key through. No CSS is stored. Shadows are named (`soft`, `lifted`, `hard`), so each aesthetic draws them its own way.
+- **Left out means follow the aesthetic.** A sticky note with no `style.fill` takes its aesthetic's sticky colour. This is how objects adapt to each theme without all looking the same.
+- **Stacking order is the array order within each layer.** No numeric z-index to keep consistent.
+- **Saving.** `objects` is optional on `notes:save`: left out means unchanged, present means "replace every object". Limits: 2000 objects, 5 MB of object data, 64 KB of text per object, unique ids. The same revision check as the page text applies, so a stale save changes nothing, objects included.
+- **Reading is lenient.** A damaged object never stops a page opening: out-of-range numbers are pulled back into range, and an object that is still invalid, or repeats an id, is dropped. **Known limitation:** a dropped object is gone for good the next time the page is saved. Revisions and backups (Phase 6) are the real safety net.
+- **Asset references** are rewritten inside the save transaction. An image whose file is missing from the asset store does **not** block the save (the object is kept and no reference is recorded), so a lost file can never cost someone their work. The editor will show a placeholder for it.
+- Not in the model yet: image `crop`.
+
 ## Planned limits and open points
 
 - **Multi-select (proposal, to confirm in 5e):** move, rotate about the group's centre, and uniform scale. No non-uniform group scaling when members have different rotations, because it would shear them.
@@ -43,14 +55,14 @@ Authoritative numbering is `PHASES.md`. The "Phase 8" object layer in `ROADMAP.m
 
 ## Proposed order of work
 
-| Step | Scope                                                                                                            |
-| ---- | ---------------------------------------------------------------------------------------------------------------- |
-| 5a   | Transform maths and this record (done)                                                                           |
-| 5b   | Object model, Zod schemas, `objects` in `notes:get` / `notes:save`, `asset_refs` in the save transaction. No UI. |
-| 5c   | Asset import (`assets:*` channels, hash, type sniffing, size limit, files in `userData/assets`)                  |
-| 5d   | Object layer in the editor, zoom control, selecting and moving                                                   |
-| 5e   | Resize, rotate, multi-select, marquee                                                                            |
-| 5f   | Layering (above/below text), Arrange mode, lock, align, snapping, keyboard equivalents                           |
-| 5g   | Sticky and text-box editing, object inspector in the appearance dock, `object.sticky.shadow` decision            |
-| 5h   | Image and sticker insertion, starter sticker set, object undo/redo                                               |
-| 5i   | Persistence checks, 200-object performance, accessibility, smoke checks, Phase 5 report                          |
+| Step | Scope                                                                                                                   |
+| ---- | ----------------------------------------------------------------------------------------------------------------------- |
+| 5a   | Transform maths and this record (done)                                                                                  |
+| 5b   | Object model, Zod schemas, `objects` in `notes:get` / `notes:save`, `asset_refs` in the save transaction. No UI. (done) |
+| 5c   | Asset import (`assets:*` channels, hash, type sniffing, size limit, files in `userData/assets`)                         |
+| 5d   | Object layer in the editor, zoom control, selecting and moving                                                          |
+| 5e   | Resize, rotate, multi-select, marquee                                                                                   |
+| 5f   | Layering (above/below text), Arrange mode, lock, align, snapping, keyboard equivalents                                  |
+| 5g   | Sticky and text-box editing, object inspector in the appearance dock, `object.sticky.shadow` decision                   |
+| 5h   | Image and sticker insertion, starter sticker set, object undo/redo                                                      |
+| 5i   | Persistence checks, 200-object performance, accessibility, smoke checks, Phase 5 report                                 |

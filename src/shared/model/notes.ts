@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { validateNoteDoc, type NoteDoc } from './noteDoc'
 import { NoteLayoutInputSchema, NoteLayoutOutputSchema } from './noteLayout'
+import { ObjectsInputSchema, ObjectsOutputSchema } from './objects'
 import { NoteStyleInputSchema, NoteStyleOutputSchema } from './noteStyle'
 
 /** Limits from docs/DATA_MODEL.md §11 (enforced in the main process). */
@@ -53,6 +54,8 @@ export const NoteSchema = NoteSummarySchema.extend({
   style: NoteStyleOutputSchema,
   /** The page's geometry (its width, for now). */
   layout: NoteLayoutOutputSchema,
+  /** Sticky notes, stickers, images, text boxes and shapes on the page, in stacking order. */
+  objects: ObjectsOutputSchema,
   /** Bumped on every save; the editor sends it back so a stale save is detected, not silently applied. */
   revision: z.number().int().positive()
 })
@@ -83,7 +86,9 @@ export const NoteSaveRequestSchema = z.strictObject({
   /** Left out = appearance unchanged. When present it replaces the stored style. */
   style: NoteStyleInputSchema.optional(),
   /** Left out = unchanged. */
-  layout: NoteLayoutInputSchema.optional()
+  layout: NoteLayoutInputSchema.optional(),
+  /** Left out = unchanged. When present it replaces every object on the page. */
+  objects: ObjectsInputSchema.optional()
 })
 export type NoteSaveRequest = z.infer<typeof NoteSaveRequestSchema>
 
