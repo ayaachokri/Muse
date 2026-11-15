@@ -1,7 +1,6 @@
 import { memo, useState, type CSSProperties, type ReactElement } from 'react'
 import type { SceneObject, ObjectStyle } from '@shared/model/objects'
 import { docToLines } from './docText'
-import { handleCursor, type HandleId } from './transform'
 import styles from './ObjectView.module.css'
 
 /** Shadow when the person has not chosen one: stickies and pictures lift, the rest sit flat. */
@@ -107,15 +106,10 @@ function Face({ o }: { o: SceneObject }): ReactElement {
   }
 }
 
-/** Corners first: they carry the crop marks, so they are the ones people grab most. */
-const HANDLES: readonly HandleId[] = ['nw', 'ne', 'se', 'sw', 'n', 'e', 's', 'w']
-
 interface Props {
   object: SceneObject
   selected: boolean
   interactive: boolean
-  /** Show the resize and rotate handles: this is the one selected, unlocked object. */
-  handles: boolean
 }
 
 /**
@@ -125,8 +119,7 @@ interface Props {
 export const ObjectView = memo(function ObjectView({
   object: o,
   selected,
-  interactive,
-  handles
+  interactive
 }: Props): ReactElement {
   const label = objectLabel(o) + (selected ? ', selected' : '') + (o.locked ? ', locked' : '')
   return (
@@ -156,14 +149,6 @@ export const ObjectView = memo(function ObjectView({
       <div className={styles.face}>
         <Face o={o} />
       </div>
-      {handles && (
-        <span aria-hidden>
-          {HANDLES.map((h) => (
-            <i key={h} data-handle={h} style={{ cursor: handleCursor(h, o.rotation) }} />
-          ))}
-          <b data-handle="rotate" />
-        </span>
-      )}
       {selected && (
         <span className={styles.marks} aria-hidden>
           <i />

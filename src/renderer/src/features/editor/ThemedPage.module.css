@@ -30,6 +30,18 @@
   --page-size: var(--muse-font-body-size);
   --page-leading: var(--muse-font-body-line);
 
+  /* Objects borrow the page's own ink, accent and sticky-note tokens, so a sticky note on a
+     night-sky page is not the same paper as one on a seaside page. */
+  --obj-ink: var(--muse-color-text);
+  --obj-accent: var(--muse-color-marker);
+  --obj-font: var(--muse-font-body-family);
+  --obj-sticky-bg: var(--muse-object-sticky-bg);
+  --obj-sticky-text: var(--muse-object-sticky-text);
+  --obj-sticky-shadow: var(--muse-object-sticky-shadow);
+  --obj-shape: var(--muse-color-accent-2);
+  --obj-radius: min(var(--muse-page-radius), 10px);
+  --obj-shadow-color: color-mix(in srgb, var(--muse-color-text) 42%, transparent);
+
   padding: var(--muse-page-padding-y) var(--muse-page-padding-x)
     calc(var(--muse-page-padding-y) * 1.4);
   color: var(--muse-color-text);

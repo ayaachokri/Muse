@@ -128,23 +128,6 @@
   z-index: 1;
 }
 
-/* The rubber band drawn while Alt-dragging to select several objects. */
-.marquee {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 0;
-  height: 0;
-  z-index: 3;
-  pointer-events: none;
-  opacity: 0;
-  border: 1px dashed var(--obj-accent);
-  background: color-mix(in srgb, var(--obj-accent) 9%, transparent);
-}
-.marquee[data-active] {
-  opacity: 1;
-}
-
 /* Zoomed in past the window, the page scrolls sideways instead of overflowing the app. */
 .viewport[data-zoomed] {
   overflow-x: auto;

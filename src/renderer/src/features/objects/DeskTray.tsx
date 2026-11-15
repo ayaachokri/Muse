@@ -163,7 +163,6 @@ export function DeskTray({
         <span className={styles.count} aria-live="polite">
           {count === 0 ? 'Nothing on the page yet' : `${count} on the page`}
         </span>
-        <span className={styles.tip}>Alt-drag the page to pick several</span>
 
         <div className={styles.zoom} role="group" aria-label="Zoom">
           <button

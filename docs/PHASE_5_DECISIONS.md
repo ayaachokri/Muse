@@ -84,30 +84,6 @@ Code: `src/renderer/src/features/objects/*` (`objectsState`, `useObjects`, `Obje
 - Pictures and stickers already stored render, but a bundled sticker shows only a placeholder until the sticker set exists.
 - Checked in the sandbox only (Electron under xvfb, no GPU). Frame times on your PC have not been measured.
 
-## 5e — resizing, turning and selecting several (done)
-
-Code: `ObjectLayer.tsx` (gestures), `useMarquee.ts`, handle styles in `ObjectLayer.module.css`, group maths and cursor angles in `transform.ts`, `setBoxes` / `selectIds` / `transformSelected` in `objectsState.ts`.
-
-- **Handles.** One selected, unlocked object shows eight resize handles and a rotate ring on a short stem. The four corners are invisible targets sitting on the crop marks; the four edges are small paper knobs. Handles and marks scale by 1/zoom, so they stay the same size on screen at any zoom (12 px at 50%, 100% and 200%). Resize cursors turn with the object. A locked object shows none.
-- **Resize** uses the 5a maths. The pointer movement is converted into the object's own directions and the opposite edge or corner stays fixed on the page. Verified through the real handles on a note turned 90° at 50%, 100% and 200%: dragging "east" down the page widens it and the west edge does not move.
-- **Proportions.** Locked by default for pictures, stickers and shapes (except tape and lines); free for sticky notes, text boxes, tape and lines. Shift flips the default for the drag, Alt resizes from the centre. With proportions locked, an edge handle scales both dimensions about the centre line.
-- **Rotate.** The ring turns the object by the angle the pointer sweeps around its centre (measured in screen pixels, so zoom cannot affect it). Shift snaps to 15°. Rotations are always stored in [0, 360).
-- **A small tag** next to the object shows the size or angle while you drag.
-- **Esc during a drag** puts everything back exactly. Only the dragged elements are written to while the pointer moves; the data changes once, on release.
-- **Several objects.** Alt-drag across the page selects every object the band touches (Shift+Alt adds to the selection). A plain drag stays what it always was, selecting text, which is why the marquee needs Alt. Ctrl+A (with an object focused) selects every object. Several selected objects share one dashed outline with corner marks, four corner handles and a rotate ring. A corner scales the whole group uniformly about the opposite corner; the ring turns it about the middle of the outline; arrows and dragging move it. Locked objects stay put and are left out of the outline.
-- **Keyboard equivalents.** Ctrl+arrows resize (Right and Down grow, Left and Up shrink; Shift for 10 px). The comma and full stop keys turn by 1° (Shift: 15°). Both announce the result to screen readers ("Size 210 by 200", "Rotated to 15 degrees", "Group rotated"). With proportions locked, one keystroke changes both sides, so shrinking works.
-- **A bug found and fixed on the way:** pressing the group's handle cleared the selection before the gesture could begin, because the page-click handler only knew about objects. It now also recognises the group outline, and a smoke check covers it.
-
-**Not in 5e, on purpose:** snapping, alignment, distribution and layer order (5f); typing into notes and the inspector (5g); undo (5h).
-
-**Known limits:**
-
-- A group scales uniformly only. Stretching a group would shear members that are turned differently, so it is not offered.
-- Keyboard resize of one object grows it from its top-left corner, in the object's own directions.
-- The marquee selects objects it touches, in the layer above the text, and highlights them when you let go, not while you drag.
-- **Alt-drag was verified with simulated modifier keys.** On Windows, Alt can reveal Electron's hidden menu bar; check on your PC that Alt-drag selects without the menu appearing.
-- No undo yet for any of this (5h).
-
 ## Planned limits and open points
 
 - **Multi-select (proposal, to confirm in 5e):** move, rotate about the group's centre, and uniform scale. No non-uniform group scaling when members have different rotations, because it would shear them.
@@ -123,7 +99,7 @@ Code: `ObjectLayer.tsx` (gestures), `useMarquee.ts`, handle styles in `ObjectLay
 | 5b   | Object model, Zod schemas, `objects` in `notes:get` / `notes:save`, `asset_refs` in the save transaction. No UI. (done) |
 | 5c   | Asset import (`assets:*` channels, hash, type sniffing, size limit, files in `userData/assets`) (done)                  |
 | 5d   | Object layer in the editor, zoom control, selecting and moving (done)                                                   |
-| 5e   | Resize, rotate, multi-select, marquee (done)                                                                            |
+| 5e   | Resize, rotate, multi-select, marquee                                                                                   |
 | 5f   | Layering (above/below text), Arrange mode, lock, align, snapping, keyboard equivalents                                  |
 | 5g   | Sticky and text-box editing, object inspector in the appearance dock, `object.sticky.shadow` decision                   |
 | 5h   | Image and sticker insertion, starter sticker set, object undo/redo                                                      |

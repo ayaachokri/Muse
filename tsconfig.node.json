@@ -33,6 +33,8 @@
     "src/renderer/src/features/editor/sessionReducer.ts",
     "src/renderer/src/features/editor/useAppearance.ts",
     "src/renderer/src/features/objects/transform.ts",
+    "src/renderer/src/features/objects/objectsState.ts",
+    "src/renderer/src/features/objects/useObjects.ts",
     "src/renderer/src/features/editor/TokenControl.tsx",
     "src/renderer/src/features/notebooks/formatNoteDate.ts",
     "src/renderer/src/features/presets/presetsState.ts",
