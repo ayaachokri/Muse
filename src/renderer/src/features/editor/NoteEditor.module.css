@@ -70,6 +70,19 @@
   --page-size: 1.0625rem;
   --page-leading: 1.75;
 
+  /* What objects on the page are made of, on plain paper. Aesthetics replace these. */
+  --obj-ink: var(--ui-text);
+  --obj-accent: var(--ui-accent);
+  --obj-font: var(--page-font);
+  --obj-sticky-bg: #ffe680;
+  --obj-sticky-text: #25222a;
+  --obj-shape: color-mix(in srgb, var(--ui-accent) 62%, var(--ui-surface-raised));
+  --obj-radius: 2px;
+  --obj-shadow-color: rgb(40 30 20 / 0.32);
+
+  /* Objects sit in two layers, behind the text and in front of it. The sheet is its own stacking
+     context so they can never reach outside the page. */
+  isolation: isolate;
   position: relative;
   margin-top: var(--ui-space-5);
   padding: 52px 60px 80px 88px;
@@ -107,6 +120,37 @@
 
 .desk {
   position: relative;
+}
+
+/* Everything the page itself is made of sits between the two object layers. */
+.sheet > :not([data-layer]) {
+  position: relative;
+  z-index: 1;
+}
+
+/* The rubber band drawn while Alt-dragging to select several objects. */
+.marquee {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  border: 1px dashed var(--obj-accent);
+  background: color-mix(in srgb, var(--obj-accent) 9%, transparent);
+}
+.marquee[data-active] {
+  opacity: 1;
+}
+
+/* Zoomed in past the window, the page scrolls sideways instead of overflowing the app. */
+.viewport[data-zoomed] {
+  overflow-x: auto;
+}
+.viewport[data-zoomed] .desk {
+  min-width: max-content;
 }
 /* the divider under the title exists only on themed pages */
 .rule {

@@ -1,0 +1,159 @@
+/* The desk drawer: hung under the type tray, built like it (a case with compartments). */
+.desk {
+  margin-top: 6px;
+  background: var(--ui-surface-sunken) var(--ui-grain);
+  border: 1.5px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-sm);
+  box-shadow: 0 3px 0 var(--ui-border-strong);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-3);
+  padding: 5px 6px;
+}
+
+/* The handle is a luggage tag: a punched hole at one end, a rounded nose at the other. */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px 0 28px;
+  color: var(--ui-text);
+  font: 700 11px/1 var(--ui-font-label);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  background:
+    radial-gradient(
+      circle at 13px 50%,
+      var(--ui-surface-sunken) 0 3.5px,
+      var(--ui-border-strong) 3.5px 4.7px,
+      transparent 4.7px
+    ),
+    var(--ui-surface-raised);
+  border: 1.5px solid var(--ui-border-strong);
+  border-radius: 3px 14px 14px 3px;
+  box-shadow: 0 2px 0 var(--ui-border-strong);
+  cursor: pointer;
+}
+.tag:hover {
+  background:
+    radial-gradient(
+      circle at 13px 50%,
+      var(--ui-surface-sunken) 0 3.5px,
+      var(--ui-border-strong) 3.5px 4.7px,
+      transparent 4.7px
+    ),
+    var(--ui-surface);
+}
+.chev {
+  transition: transform var(--ui-dur-fast) var(--ui-ease-out);
+}
+.chev[data-open] {
+  transform: rotate(180deg);
+}
+
+.count {
+  color: var(--ui-text-muted);
+  font: 600 11px/1 var(--ui-font-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.zoom {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.drawer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  padding: 6px;
+  border-top: 1.5px solid var(--ui-border-strong);
+}
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0 10px;
+}
+.group + .group {
+  border-left: 1.5px solid var(--ui-border-strong);
+}
+.group:first-child {
+  padding-left: 2px;
+}
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+/* The printed label of a compartment. */
+.cap {
+  color: var(--ui-text-faint);
+  font: 700 9.5px/1 var(--ui-font-label);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 8px;
+  color: var(--ui-text);
+  font: 600 var(--ui-text-sm) / 1 var(--ui-font-body);
+  background: var(--ui-surface-raised);
+  border: 1.5px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-xs);
+  box-shadow: 0 2px 0 var(--ui-border-strong);
+  cursor: pointer;
+  transition:
+    transform var(--ui-dur-fast) var(--ui-ease-out),
+    box-shadow var(--ui-dur-fast) var(--ui-ease-out);
+}
+.key:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 var(--ui-border-strong);
+}
+.key:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--ui-border-strong);
+}
+.key:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.wide {
+  padding: 0 12px 0 9px;
+}
+.percent {
+  min-width: 58px;
+  font-family: var(--ui-font-label);
+  font-weight: 700;
+  font-size: var(--ui-text-sm);
+  letter-spacing: -0.02em;
+}
+.tag:focus-visible,
+.key:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+/* A quiet reminder beside the count. It gives way before anything else does. */
+.tip {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ui-text-faint);
+  font: 600 10px/1.2 var(--ui-font-label);
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

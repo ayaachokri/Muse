@@ -1,0 +1,185 @@
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* Behind the text, and in front of it. The sheet gives its own content a stacking order between. */
+.layer[data-layer='below'] {
+  z-index: 0;
+}
+.layer[data-layer='above'] {
+  z-index: 2;
+}
+.layer[data-interactive] > [data-object-id] {
+  pointer-events: auto;
+}
+/* ───────── handles: for one object, and for the outline around a group ───────── */
+
+/* --o is how far the dashed outline sits outside the thing it surrounds. */
+.layer {
+  --o: calc(-6px * var(--inv, 1));
+}
+.layer [data-handle] {
+  position: absolute;
+  z-index: 4;
+  box-sizing: border-box;
+  pointer-events: auto;
+  touch-action: none;
+  translate: -50% -50%;
+}
+/* Corners: an invisible target sitting on the crop marks. */
+.layer [data-handle='nw'],
+.layer [data-handle='ne'],
+.layer [data-handle='se'],
+.layer [data-handle='sw'] {
+  width: calc(22px * var(--inv, 1));
+  height: calc(22px * var(--inv, 1));
+}
+.layer [data-handle='nw'] {
+  left: var(--o);
+  top: var(--o);
+}
+.layer [data-handle='ne'] {
+  left: calc(100% - var(--o));
+  top: var(--o);
+}
+.layer [data-handle='se'] {
+  left: calc(100% - var(--o));
+  top: calc(100% - var(--o));
+}
+.layer [data-handle='sw'] {
+  left: var(--o);
+  top: calc(100% - var(--o));
+}
+/* Edges: small paper knobs on the outline. */
+.layer [data-handle='n'],
+.layer [data-handle='e'],
+.layer [data-handle='s'],
+.layer [data-handle='w'] {
+  width: calc(9px * var(--inv, 1));
+  height: calc(9px * var(--inv, 1));
+  background: #fff;
+  border: calc(1.5px * var(--inv, 1)) solid var(--obj-accent);
+}
+.layer [data-handle='n'] {
+  left: 50%;
+  top: var(--o);
+}
+.layer [data-handle='s'] {
+  left: 50%;
+  top: calc(100% - var(--o));
+}
+.layer [data-handle='e'] {
+  left: calc(100% - var(--o));
+  top: 50%;
+}
+.layer [data-handle='w'] {
+  left: var(--o);
+  top: 50%;
+}
+/* Rotate: a ring on a short stem above the top edge. */
+.layer [data-handle='rotate'] {
+  left: 50%;
+  top: calc(var(--o) - 26px * var(--inv, 1));
+  width: calc(12px * var(--inv, 1));
+  height: calc(12px * var(--inv, 1));
+  background: #fff;
+  border: calc(2px * var(--inv, 1)) solid var(--obj-accent);
+  border-radius: 50%;
+  cursor: grab;
+}
+.layer [data-handle='rotate']:active {
+  cursor: grabbing;
+}
+.layer [data-handle='rotate']::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 0;
+  height: calc(16px * var(--inv, 1));
+  border-left: calc(1px * var(--inv, 1)) solid var(--obj-accent);
+  translate: -50% 0;
+}
+
+/* The outline around several selected objects. */
+.group {
+  --o: 0px;
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  border: calc(1px * var(--inv, 1)) dashed var(--obj-accent);
+}
+/* Corner marks on the group outline, so there is something to see and grab. */
+.group > u {
+  position: absolute;
+  width: calc(14px * var(--inv, 1));
+  height: calc(14px * var(--inv, 1));
+  border: 0 solid var(--obj-accent);
+  pointer-events: none;
+  text-decoration: none;
+}
+.group > u:nth-of-type(1) {
+  left: calc(-2px * var(--inv, 1));
+  top: calc(-2px * var(--inv, 1));
+  border-width: calc(2.5px * var(--inv, 1)) 0 0 calc(2.5px * var(--inv, 1));
+}
+.group > u:nth-of-type(2) {
+  right: calc(-2px * var(--inv, 1));
+  top: calc(-2px * var(--inv, 1));
+  border-width: calc(2.5px * var(--inv, 1)) calc(2.5px * var(--inv, 1)) 0 0;
+}
+.group > u:nth-of-type(3) {
+  right: calc(-2px * var(--inv, 1));
+  bottom: calc(-2px * var(--inv, 1));
+  border-width: 0 calc(2.5px * var(--inv, 1)) calc(2.5px * var(--inv, 1)) 0;
+}
+.group > u:nth-of-type(4) {
+  left: calc(-2px * var(--inv, 1));
+  bottom: calc(-2px * var(--inv, 1));
+  border-width: 0 0 calc(2.5px * var(--inv, 1)) calc(2.5px * var(--inv, 1));
+}
+.group[hidden] {
+  display: none;
+}
+
+/* A small printed tag that follows a resize or rotation with the numbers. */
+.readout {
+  position: absolute;
+  z-index: 5;
+  padding: 3px 8px;
+  pointer-events: none;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--obj-accent);
+  font: 700 11px/1.2 var(--ui-font-label, monospace);
+  letter-spacing: 0.06em;
+  translate: -50% 0;
+  scale: var(--inv, 1);
+  transform-origin: 50% 0;
+}
+.readout[hidden] {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .layer [data-handle='rotate'],
+  .layer [data-handle='n'],
+  .layer [data-handle='e'],
+  .layer [data-handle='s'],
+  .layer [data-handle='w'] {
+    border-color: Highlight;
+  }
+  .group {
+    border-color: Highlight;
+  }
+}
+
+.help {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

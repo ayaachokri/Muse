@@ -24,6 +24,12 @@ import {
 import { Toolbar } from './Toolbar'
 import { usePresets } from '../presets/PresetsProvider'
 import { useAppearance } from './useAppearance'
+import { DeskTray } from '../objects/DeskTray'
+import { ObjectLayer } from '../objects/ObjectLayer'
+import type { NewObjectSpec } from '../objects/objectsState'
+import { pageHeightFor } from '../objects/transform'
+import { useMarquee } from '../objects/useMarquee'
+import { useObjects } from '../objects/useObjects'
 import { useWindowCloseGuard } from './useWindowCloseGuard'
 import { toPageStyle } from '../../themes/noteTheme'
 import styles from './NoteEditor.module.css'
@@ -63,6 +69,27 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
   // prompt all cover it), and is saved with the content but kept apart from it.
   const appearance = useAppearance(note.style, () => apply({ type: 'edited' }))
   const presets = usePresets()
+
+  // Sticky notes, shapes and pictures on the page. Changing them counts as an edit like any other
+  // and they save with the page; selecting one does not.
+  const markEdited = useCallback(() => apply({ type: 'edited' }), [apply])
+  const objects = useObjects(note.objects, markEdited)
+  const objectsRef = objects.objectsRef
+  const [zoom, setZoom] = useState(1)
+  const [deskOpen, setDeskOpen] = useState(true)
+  const sheetRef = useRef<HTMLElement>(null)
+  const marquee = useMarquee({
+    zoom,
+    getObjects: () => objectsRef.current.objects,
+    onPick: objects.selectMany,
+    // Move the keyboard to the first picked object, so arrows, resize and rotate work at once.
+    onPicked: (ids) =>
+      requestAnimationFrame(() =>
+        sheetRef.current
+          ?.querySelector<HTMLElement>(`[data-object-id="${ids[0]}"]`)
+          ?.focus({ preventScroll: true })
+      )
+  })
   const styleRef = appearance.styleRef
   // When the picker closes its own buttons disappear, so hand focus back to the button that opened it.
   const closePicker = (how: () => void) => () => {
@@ -138,7 +165,8 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
           title: sentTitle,
           content: editor.getJSON() as unknown as NoteDoc,
           style: styleRef.current,
-          layout: { width: widthRef.current }
+          layout: { width: widthRef.current },
+          objects: [...objectsRef.current.objects]
         })
       } catch {
         result = { ok: false as const, error: BRIDGE_DOWN }
@@ -167,7 +195,7 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
     } finally {
       inFlight.current = null
     }
-  }, [apply, editor, note.id, styleRef])
+  }, [apply, editor, note.id, styleRef, objectsRef])
 
   // ───────── leaving the page ─────────
   // Going anywhere else (another note, the sidebar, Back) first saves; if that fails we stay.
@@ -268,6 +296,7 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
     appearance.adopt(fresh.data.style)
     widthRef.current = fresh.data.layout.width
     setWidth(fresh.data.layout.width)
+    objects.adopt(fresh.data.objects)
     apply({ type: 'reloaded', revision: fresh.data.revision, savedAt: fresh.data.updatedAt })
   }
 
@@ -304,6 +333,56 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
   const closeGuard = useWindowCloseGuard({ dirty: isDirty(session), save })
 
   const status = statusOf(session)
+
+  // ───────── objects ─────────
+  /** Put a new object in the middle of what is on screen, in page pixels. */
+  const addObject = (spec: NewObjectSpec) => {
+    const sheet = sheetRef.current
+    let center = { x: widthRef.current / 2, y: 260 }
+    let pageWidth = widthRef.current
+    if (sheet) {
+      const r = sheet.getBoundingClientRect()
+      const seenLeft = Math.max(r.left, 0)
+      const seenRight = Math.min(r.right, window.innerWidth)
+      center = {
+        x: ((seenLeft + seenRight) / 2 - r.left) / zoom,
+        y: (window.innerHeight * 0.55 - r.top) / zoom
+      }
+      pageWidth = r.width / zoom
+    }
+    objects.add(spec, center, pageWidth)
+  }
+  // Pressing on the page itself (not on an object) lets go of the selection.
+  const clearOnPageClick = (e: React.PointerEvent) => {
+    if (objects.selected.length === 0) return
+    if (!(e.target instanceof Element) || !e.target.closest('[data-object-id], [data-group-box]'))
+      objects.clearSelection()
+  }
+  // The page grows to cover its lowest object, so nothing ends up cut off or out of reach.
+  const objectsHeight = pageHeightFor(objects.objects, 0, 0)
+  const sheetStyle: CSSProperties = {
+    ...(objectsHeight > 0 ? { minHeight: objectsHeight } : null),
+    // Zoom scales the whole page. It keeps its logical width, so text never reflows.
+    ...(zoom === 1 ? null : { zoom, width, marginInline: 'auto' })
+  }
+  const objectLayer = (layer: 'below' | 'above') => (
+    <ObjectLayer
+      layer={layer}
+      objects={objects.objects}
+      selected={objects.selected}
+      zoom={zoom}
+      interactive={layer === 'above'}
+      onSelect={objects.select}
+      onMove={objects.moveBy}
+      onSetBoxes={objects.setBoxes}
+      onTransform={objects.transform}
+      onSelectAll={objects.selectAll}
+      onRemove={objects.remove}
+      onDuplicate={objects.duplicate}
+      onClearSelection={objects.clearSelection}
+      onLeave={() => editor.commands.focus()}
+    />
+  )
 
   return (
     <div className={styles.stage} style={{ '--page-width': `${width}px` } as CSSProperties}>
@@ -370,94 +449,122 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
             onClose={closeLink}
           />
         )}
+        <DeskTray
+          open={deskOpen}
+          onToggle={() => setDeskOpen((v) => !v)}
+          count={objects.objects.length}
+          selectedCount={objects.selected.length}
+          zoom={zoom}
+          onZoom={setZoom}
+          onAdd={addObject}
+          onDuplicate={objects.duplicate}
+          onRemove={() => {
+            objects.remove()
+            editor.commands.focus()
+          }}
+        />
       </div>
 
-      <div
-        className={`${styles.desk} ${page.themed ? themed.themed : ''}`}
-        style={page.vars as CSSProperties}
-      >
-        <article
-          className={styles.sheet}
-          data-role="sheet"
-          data-pattern={page.pattern}
-          data-frame={page.frame}
-          data-shadow={page.shadow}
-          data-checkbox={page.checkbox}
+      <div className={styles.viewport} data-zoomed={zoom > 1 || undefined}>
+        <div
+          className={`${styles.desk} ${page.themed ? themed.themed : ''}`}
+          style={page.vars as CSSProperties}
         >
-          <input
-            ref={titleInput}
-            data-role="title"
-            className={styles.title}
-            type="text"
-            value={title}
-            maxLength={300}
-            placeholder="Untitled page"
-            aria-label="Page title"
-            autoComplete="off"
-            onChange={(e) => {
-              titleRef.current = e.target.value
-              setTitle(e.target.value)
-              apply({ type: 'edited' })
+          <article
+            ref={sheetRef}
+            className={styles.sheet}
+            style={sheetStyle}
+            onPointerDownCapture={(e) => {
+              if (!marquee.start(e)) clearOnPageClick(e)
             }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                // Synchronously, so the very next keystroke already lands in the page text.
-                editor.view.dispatch(
-                  editor.state.tr.setSelection(Selection.atStart(editor.state.doc))
-                )
-                editor.view.focus()
-              }
-            }}
-          />
-
-          <div
-            className={styles.rule}
-            data-role="rule"
-            data-divider={page.divider}
-            aria-hidden="true"
+            onPointerMove={marquee.move}
+            onPointerUp={marquee.end}
+            onPointerCancel={marquee.cancel}
+            data-role="sheet"
+            data-pattern={page.pattern}
+            data-frame={page.frame}
+            data-shadow={page.shadow}
+            data-checkbox={page.checkbox}
           >
-            <span />
-          </div>
+            {objectLayer('below')}
+            <div ref={marquee.boxRef} className={styles.marquee} data-layer="marquee" aria-hidden />
+            <input
+              ref={titleInput}
+              data-role="title"
+              className={styles.title}
+              type="text"
+              value={title}
+              maxLength={300}
+              placeholder="Untitled page"
+              aria-label="Page title"
+              autoComplete="off"
+              onChange={(e) => {
+                titleRef.current = e.target.value
+                setTitle(e.target.value)
+                apply({ type: 'edited' })
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  // Synchronously, so the very next keystroke already lands in the page text.
+                  editor.view.dispatch(
+                    editor.state.tr.setSelection(Selection.atStart(editor.state.doc))
+                  )
+                  editor.view.focus()
+                }
+              }}
+            />
 
-          {status === 'conflict' && (
-            <div className={styles.banner} role="alert">
-              <p>
-                This page was changed somewhere else since you opened it. What you typed is still
-                here.
-              </p>
-              <div className={styles.bannerActions}>
-                <Button size="sm" variant="primary" onClick={() => void keepMine()}>
-                  Keep my version
-                </Button>
-                <Button size="sm" onClick={() => void loadSaved()}>
-                  Load the saved version
-                </Button>
-              </div>
+            <div
+              className={styles.rule}
+              data-role="rule"
+              data-divider={page.divider}
+              aria-hidden="true"
+            >
+              <span />
             </div>
-          )}
-          {status === 'error' && (
-            <div className={styles.banner} role="alert">
-              <p>
-                This page could not be saved. {session.error?.message} What you typed is still here.
-              </p>
-              <div className={styles.bannerActions}>
-                <Button size="sm" variant="primary" onClick={() => void save()}>
-                  Try again
-                </Button>
-              </div>
-            </div>
-          )}
 
-          <div className={styles.body} data-role="body">
-            <EditorContent editor={editor} />
-            {live.empty && (
-              <p className={styles.hint} data-role="hint" aria-hidden="true">
-                Start writing…
-              </p>
+            {status === 'conflict' && (
+              <div className={styles.banner} role="alert">
+                <p>
+                  This page was changed somewhere else since you opened it. What you typed is still
+                  here.
+                </p>
+                <div className={styles.bannerActions}>
+                  <Button size="sm" variant="primary" onClick={() => void keepMine()}>
+                    Keep my version
+                  </Button>
+                  <Button size="sm" onClick={() => void loadSaved()}>
+                    Load the saved version
+                  </Button>
+                </div>
+              </div>
             )}
-          </div>
-        </article>
+            {status === 'error' && (
+              <div className={styles.banner} role="alert">
+                <p>
+                  This page could not be saved. {session.error?.message} What you typed is still
+                  here.
+                </p>
+                <div className={styles.bannerActions}>
+                  <Button size="sm" variant="primary" onClick={() => void save()}>
+                    Try again
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            <div className={styles.body} data-role="body">
+              <EditorContent editor={editor} />
+              {live.empty && (
+                <p className={styles.hint} data-role="hint" aria-hidden="true">
+                  Start writing…
+                </p>
+              )}
+            </div>
+            {objectLayer('above')}
+          </article>
+        </div>
       </div>
 
       {appearance.tray &&

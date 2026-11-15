@@ -1,0 +1,312 @@
+/*
+ * Objects on the page. Everything that can differ between aesthetics comes from the --obj-*
+ * variables set on the sheet (plain defaults in NoteEditor.module.css, aesthetic values in
+ * ThemedPage.module.css). The --o-* variables are the person's own choices for one object and
+ * only exist when they made one.
+ */
+
+.object {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none; /* switched on by the layer when this layer is interactive */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  outline: none;
+  transform-origin: 50% 50%;
+}
+.object:active {
+  cursor: grabbing;
+}
+.object[data-locked] {
+  cursor: default;
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--o-radius, var(--obj-radius));
+}
+
+/* Named shadows. Each aesthetic can supply its own "lifted" through the sticky-shadow token. */
+.object[data-kind='sticky'][data-shadow='lifted'] .face {
+  box-shadow: var(
+    --obj-sticky-shadow,
+    0 2px 3px var(--obj-shadow-color),
+    0 12px 14px -9px var(--obj-shadow-color)
+  );
+}
+.object[data-shadow='soft'] .face {
+  box-shadow:
+    0 1px 2px var(--obj-shadow-color),
+    0 4px 9px -3px var(--obj-shadow-color);
+}
+.object[data-kind]:not([data-kind='sticky'])[data-shadow='lifted'] .face {
+  box-shadow:
+    0 2px 3px var(--obj-shadow-color),
+    0 12px 14px -9px var(--obj-shadow-color);
+}
+.object[data-shadow='hard'] .face {
+  box-shadow: 4px 4px 0 var(--obj-shadow-color);
+}
+/* Shapes and stickers have see-through edges, so their shadow follows the outline instead. */
+.object[data-kind='shape'] .face,
+.object[data-kind='sticker'] .face {
+  box-shadow: none !important;
+}
+.object[data-kind='shape'][data-shadow='soft'] .face,
+.object[data-kind='sticker'][data-shadow='soft'] .face {
+  filter: drop-shadow(0 2px 3px var(--obj-shadow-color));
+}
+.object[data-kind='shape'][data-shadow='lifted'] .face,
+.object[data-kind='sticker'][data-shadow='lifted'] .face {
+  filter: drop-shadow(0 7px 6px var(--obj-shadow-color));
+}
+.object[data-kind='shape'][data-shadow='hard'] .face,
+.object[data-kind='sticker'][data-shadow='hard'] .face {
+  filter: drop-shadow(4px 4px 0 var(--obj-shadow-color));
+}
+
+/* ───────── sticky note: a pad of paper, with its glue strip and a lifted corner ───────── */
+
+.sticky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: 16px 14px 12px;
+  background:
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--obj-ink) 7%, transparent) 0,
+      transparent 22px
+    ),
+    var(--o-fill, var(--obj-sticky-bg));
+  color: var(--o-text, var(--obj-sticky-text));
+  font-family: var(--o-font, var(--obj-font));
+  font-size: var(--o-size, 17px);
+  line-height: 1.3;
+  text-align: var(--o-align, left);
+  border: var(--o-stroke-w, 0) var(--o-stroke-style, solid) var(--o-stroke, transparent);
+  border-radius: inherit;
+}
+.sticky::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  height: 22px;
+  background: linear-gradient(
+    135deg,
+    transparent 50%,
+    color-mix(in srgb, var(--obj-ink) 14%, transparent) 50%,
+    color-mix(in srgb, var(--o-fill, var(--obj-sticky-bg)) 70%, white) 100%
+  );
+}
+.sticky p,
+.textbox p {
+  margin: 0 0 0.45em;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* ───────── text box: type on the page, outlined only while it is being handled ───────── */
+
+.textbox {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: 6px 8px;
+  background: var(--o-fill, transparent);
+  color: var(--o-text, var(--obj-ink));
+  font-family: var(--o-font, var(--obj-font));
+  font-size: var(--o-size, 18px);
+  line-height: 1.35;
+  text-align: var(--o-align, left);
+  border: var(--o-stroke-w, 0) var(--o-stroke-style, solid) var(--o-stroke, transparent);
+  border-radius: inherit;
+}
+
+/* ───────── shapes ───────── */
+
+.shape,
+.line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.shape * {
+  fill: var(--o-fill, var(--obj-shape));
+  stroke: var(--o-stroke, var(--obj-ink));
+  stroke-width: var(--o-stroke-w, 0);
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+.object[data-stroke-style='dashed'] .shape * {
+  stroke-dasharray: 8 5;
+}
+.object[data-stroke-style='dotted'] .shape * {
+  stroke-dasharray: 1 5;
+  stroke-linecap: round;
+}
+.line line {
+  stroke: var(--o-stroke, var(--obj-ink));
+  stroke-width: var(--o-stroke-w, 3);
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+}
+.object[data-stroke-style='dashed'] .line line {
+  stroke-dasharray: 10 7;
+}
+.object[data-stroke-style='dotted'] .line line {
+  stroke-dasharray: 1 7;
+}
+
+/* Washi tape: a translucent strip with torn ends and a fine stripe. */
+.tape {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 7px,
+      color-mix(in srgb, var(--obj-ink) 10%, transparent) 7px 8px
+    ),
+    color-mix(in srgb, var(--o-fill, var(--obj-shape)) 62%, transparent);
+  clip-path: polygon(
+    1% 0,
+    99% 0,
+    97% 25%,
+    100% 50%,
+    97% 75%,
+    99% 100%,
+    1% 100%,
+    3% 75%,
+    0 50%,
+    3% 25%
+  );
+}
+
+/* ───────── pictures and stickers ───────── */
+
+.image,
+.sticker {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.image[data-fit='cover'] {
+  object-fit: cover;
+}
+.image[data-fit='contain'] {
+  object-fit: contain;
+}
+.image[data-fit='fill'] {
+  object-fit: fill;
+}
+.sticker {
+  object-fit: contain;
+}
+.sticker[data-flip] {
+  transform: scaleX(-1);
+}
+.image {
+  border: var(--o-stroke-w, 0) var(--o-stroke-style, solid) var(--o-stroke, transparent);
+}
+/* Frames are drawn with the picture's own box, so they never change its stored size. */
+.image[data-frame='polaroid'] {
+  box-sizing: border-box;
+  padding: 7px 7px 28px;
+  background: #fbfaf6;
+  border: 1px solid color-mix(in srgb, var(--obj-ink) 18%, transparent);
+  border-radius: 1px;
+}
+.image[data-frame='tape'] {
+  outline: 1px solid color-mix(in srgb, var(--obj-ink) 12%, transparent);
+}
+.image[data-frame='rounded'] {
+  border-radius: 14px;
+}
+
+.pending,
+.missing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  border: 1.5px dashed color-mix(in srgb, var(--obj-ink) 45%, transparent);
+  color: color-mix(in srgb, var(--obj-ink) 70%, transparent);
+  font: 600 11px/1.2 var(--ui-font-label, monospace);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* ───────── selection: crop marks at the corners, like a print proof ───────── */
+
+/* --inv is 1 / zoom, set by the layer, so marks and handles keep their size on screen. */
+.object[data-selected]::before {
+  content: '';
+  position: absolute;
+  inset: calc(-6px * var(--inv, 1));
+  border: calc(1px * var(--inv, 1)) dashed var(--obj-accent);
+  pointer-events: none;
+}
+.object:focus-visible::before {
+  content: '';
+  position: absolute;
+  inset: calc(-6px * var(--inv, 1));
+  border: calc(2px * var(--inv, 1)) solid var(--obj-accent);
+  pointer-events: none;
+}
+.marks i {
+  position: absolute;
+  width: calc(11px * var(--inv, 1));
+  height: calc(11px * var(--inv, 1));
+  pointer-events: none;
+  border: 0 solid var(--obj-accent);
+}
+.marks i:nth-child(1) {
+  left: calc(-10px * var(--inv, 1));
+  top: calc(-10px * var(--inv, 1));
+  border-width: calc(2px * var(--inv, 1)) 0 0 calc(2px * var(--inv, 1));
+}
+.marks i:nth-child(2) {
+  right: calc(-10px * var(--inv, 1));
+  top: calc(-10px * var(--inv, 1));
+  border-width: calc(2px * var(--inv, 1)) calc(2px * var(--inv, 1)) 0 0;
+}
+.marks i:nth-child(3) {
+  right: calc(-10px * var(--inv, 1));
+  bottom: calc(-10px * var(--inv, 1));
+  border-width: 0 calc(2px * var(--inv, 1)) calc(2px * var(--inv, 1)) 0;
+}
+.marks i:nth-child(4) {
+  left: calc(-10px * var(--inv, 1));
+  bottom: calc(-10px * var(--inv, 1));
+  border-width: 0 0 calc(2px * var(--inv, 1)) calc(2px * var(--inv, 1));
+}
+/* A locked object has its marks drawn in a plain, muted ink. */
+.object[data-locked] .marks i,
+.object[data-locked][data-selected]::before {
+  border-color: var(--obj-ink);
+}
+
+@media (forced-colors: active) {
+  .object[data-selected]::before,
+  .object:focus-visible::before {
+    border-color: Highlight;
+  }
+  .marks i {
+    border-color: Highlight;
+  }
+}
