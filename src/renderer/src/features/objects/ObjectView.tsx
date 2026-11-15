@@ -1,6 +1,7 @@
 import { memo, useState, type CSSProperties, type ReactElement } from 'react'
 import type { SceneObject, ObjectStyle } from '@shared/model/objects'
 import { docToLines } from './docText'
+import { handleCursor, type HandleId } from './transform'
 import styles from './ObjectView.module.css'
 
 /** Shadow when the person has not chosen one: stickies and pictures lift, the rest sit flat. */
@@ -106,10 +107,15 @@ function Face({ o }: { o: SceneObject }): ReactElement {
   }
 }
 
+/** Corners first: they carry the crop marks, so they are the ones people grab most. */
+const HANDLES: readonly HandleId[] = ['nw', 'ne', 'se', 'sw', 'n', 'e', 's', 'w']
+
 interface Props {
   object: SceneObject
   selected: boolean
   interactive: boolean
+  /** Show the resize and rotate handles: this is the one selected, unlocked object. */
+  handles: boolean
 }
 
 /**
@@ -119,7 +125,8 @@ interface Props {
 export const ObjectView = memo(function ObjectView({
   object: o,
   selected,
-  interactive
+  interactive,
+  handles
 }: Props): ReactElement {
   const label = objectLabel(o) + (selected ? ', selected' : '') + (o.locked ? ', locked' : '')
   return (
@@ -149,6 +156,37 @@ export const ObjectView = memo(function ObjectView({
       <div className={styles.face}>
         <Face o={o} />
       </div>
+      {handles && (
+        <span aria-hidden>
+          {HANDLES.map((h) => (
+            <i key={h} data-handle={h} style={{ cursor: handleCursor(h, o.rotation) }} />
+          ))}
+          <b data-handle="rotate" />
+        </span>
+      )}
+      {o.locked && (
+        <span className={styles.lock} aria-hidden>
+          <svg
+            width="11"
+            height="11"
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.4"
+          >
+            <rect
+              x="2.2"
+              y="5.4"
+              width="7.6"
+              height="5"
+              rx="0.8"
+              fill="currentColor"
+              stroke="none"
+            />
+            <path d="M4 5.4V3.8a2 2 0 0 1 4 0v1.6" />
+          </svg>
+        </span>
+      )}
       {selected && (
         <span className={styles.marks} aria-hidden>
           <i />

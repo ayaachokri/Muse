@@ -253,46 +253,47 @@
 
 /* ───────── selection: crop marks at the corners, like a print proof ───────── */
 
+/* --inv is 1 / zoom, set by the layer, so marks and handles keep their size on screen. */
 .object[data-selected]::before {
   content: '';
   position: absolute;
-  inset: -6px;
-  border: 1px dashed var(--obj-accent);
+  inset: calc(-6px * var(--inv, 1));
+  border: calc(1px * var(--inv, 1)) dashed var(--obj-accent);
   pointer-events: none;
 }
 .object:focus-visible::before {
   content: '';
   position: absolute;
-  inset: -6px;
-  border: 2px solid var(--obj-accent);
+  inset: calc(-6px * var(--inv, 1));
+  border: calc(2px * var(--inv, 1)) solid var(--obj-accent);
   pointer-events: none;
 }
 .marks i {
   position: absolute;
-  width: 11px;
-  height: 11px;
+  width: calc(11px * var(--inv, 1));
+  height: calc(11px * var(--inv, 1));
   pointer-events: none;
   border: 0 solid var(--obj-accent);
 }
 .marks i:nth-child(1) {
-  left: -10px;
-  top: -10px;
-  border-width: 2px 0 0 2px;
+  left: calc(-10px * var(--inv, 1));
+  top: calc(-10px * var(--inv, 1));
+  border-width: calc(2px * var(--inv, 1)) 0 0 calc(2px * var(--inv, 1));
 }
 .marks i:nth-child(2) {
-  right: -10px;
-  top: -10px;
-  border-width: 2px 2px 0 0;
+  right: calc(-10px * var(--inv, 1));
+  top: calc(-10px * var(--inv, 1));
+  border-width: calc(2px * var(--inv, 1)) calc(2px * var(--inv, 1)) 0 0;
 }
 .marks i:nth-child(3) {
-  right: -10px;
-  bottom: -10px;
-  border-width: 0 2px 2px 0;
+  right: calc(-10px * var(--inv, 1));
+  bottom: calc(-10px * var(--inv, 1));
+  border-width: 0 calc(2px * var(--inv, 1)) calc(2px * var(--inv, 1)) 0;
 }
 .marks i:nth-child(4) {
-  left: -10px;
-  bottom: -10px;
-  border-width: 0 0 2px 2px;
+  left: calc(-10px * var(--inv, 1));
+  bottom: calc(-10px * var(--inv, 1));
+  border-width: 0 0 calc(2px * var(--inv, 1)) calc(2px * var(--inv, 1));
 }
 /* A locked object has its marks drawn in a plain, muted ink. */
 .object[data-locked] .marks i,
@@ -308,4 +309,23 @@
   .marks i {
     border-color: Highlight;
   }
+}
+
+/* A small padlock in the corner of a locked object, so it is clear why it will not move. */
+.lock {
+  position: absolute;
+  right: calc(-5px * var(--inv, 1));
+  top: calc(-5px * var(--inv, 1));
+  display: grid;
+  place-items: center;
+  width: calc(17px * var(--inv, 1));
+  height: calc(17px * var(--inv, 1));
+  color: #fff;
+  background: color-mix(in srgb, var(--obj-ink) 78%, transparent);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.lock svg {
+  width: 60%;
+  height: 60%;
 }

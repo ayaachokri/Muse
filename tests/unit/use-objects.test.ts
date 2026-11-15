@@ -89,4 +89,103 @@ describe('useObjects', () => {
     act(() => api().add({ kind: 'sticky' }, { x: 0, y: 0 }, 820))
     expect(held.current.objects).toHaveLength(1)
   })
+
+  it('selecting several, or all, is not an edit; setting boxes is', () => {
+    const { api, onEdited } = mount()
+    act(() => api().add({ kind: 'sticky' }, { x: 300, y: 300 }, 820))
+    act(() => api().add({ kind: 'textbox' }, { x: 300, y: 600 }, 820))
+    const [a, b] = api().objects.map((o) => o.id) as [string, string]
+    onEdited.mockClear()
+    act(() => api().selectMany([a, b], 'replace'))
+    expect(api().selected).toEqual([a, b])
+    act(() => api().clearSelection())
+    act(() => api().selectAll())
+    expect(api().selected).toEqual([a, b])
+    expect(onEdited).not.toHaveBeenCalled()
+    act(() => api().setBoxes(new Map([[a, { x: 10, y: 20, w: 150, h: 120, rotation: 30 }]])))
+    expect(api().objects[0]).toMatchObject({ x: 10, y: 20, w: 150, h: 120, rotation: 30 })
+    expect(onEdited).toHaveBeenCalledTimes(1)
+    act(() => api().setBoxes(new Map([[a, { x: 10, y: 20, w: 150, h: 120, rotation: 30 }]])))
+    expect(onEdited).toHaveBeenCalledTimes(1) // the same geometry again is not an edit
+  })
+
+  it('keyboard transforms edit the page and say what happened', () => {
+    const { api, onEdited } = mount()
+    act(() => api().add({ kind: 'sticky' }, { x: 300, y: 300 }, 820))
+    onEdited.mockClear()
+    let said = ''
+    act(() => {
+      said = api().transform({ type: 'resize', dx: 10, dy: 0 })
+    })
+    expect(said).toBe('Size 210 by 200')
+    act(() => {
+      said = api().transform({ type: 'rotate', deg: 15 })
+    })
+    expect(said).toBe('Rotated to 15 degrees')
+    expect(onEdited).toHaveBeenCalledTimes(2)
+    act(() => api().clearSelection())
+    act(() => {
+      said = api().transform({ type: 'rotate', deg: 15 })
+    })
+    expect(said).toBe('No change')
+    expect(onEdited).toHaveBeenCalledTimes(2)
+  })
+
+  it('announces a group transform without naming sizes', () => {
+    const { api } = mount()
+    act(() => api().add({ kind: 'sticky' }, { x: 200, y: 300 }, 820))
+    act(() => api().add({ kind: 'textbox' }, { x: 500, y: 300 }, 820))
+    act(() => api().selectAll())
+    let said = ''
+    act(() => {
+      said = api().transform({ type: 'rotate', deg: 10 })
+    })
+    expect(said).toBe('Group rotated')
+    act(() => {
+      said = api().transform({ type: 'resize', dx: 20, dy: 0 })
+    })
+    expect(said).toBe('Group resized')
+  })
+
+  it('lock, layer, order, align and distribute are all edits, and report no change when nothing applies', () => {
+    const { api, onEdited } = mount()
+    for (const x of [100, 400, 700]) act(() => api().add({ kind: 'sticky' }, { x, y: 300 }, 1000))
+    const ids = api().objects.map((o) => o.id)
+    act(() => api().clearSelection()) // adding selects the new object
+    onEdited.mockClear()
+    act(() => api().lock(true)) // nothing selected: not an edit
+    expect(onEdited).not.toHaveBeenCalled()
+    act(() => api().selectMany(ids, 'replace'))
+    act(() => api().lock(true))
+    expect(api().objects.every((o) => o.locked)).toBe(true)
+    act(() => api().lock(false))
+    act(() => api().setLayer('below'))
+    expect(api().objects.every((o) => o.layer === 'below')).toBe(true)
+    act(() => api().setLayer('below')) // already there
+    const edits = onEdited.mock.calls.length
+    act(() => api().selectMany([ids[0] as string], 'replace'))
+    act(() => api().reorder('front'))
+    expect(api().objects.at(-1)?.id).toBe(ids[0])
+    act(() => api().reorder('front')) // already at the front
+    expect(onEdited.mock.calls.length).toBe(edits + 1)
+    act(() => api().selectMany(ids, 'replace'))
+    act(() => api().align('top'))
+    expect(new Set(api().objects.map((o) => o.y)).size).toBe(1)
+    act(() => api().distribute('horizontal'))
+    const xs = [...api().objects].sort((a, b) => a.x - b.x)
+    expect(xs[1]!.x - (xs[0]!.x + xs[0]!.w)).toBeCloseTo(xs[2]!.x - (xs[1]!.x + xs[1]!.w), 6)
+  })
+
+  it('selectAll can reach both layers', () => {
+    const { api } = mount()
+    act(() => api().add({ kind: 'sticky' }, { x: 200, y: 200 }, 900))
+    act(() => api().add({ kind: 'textbox' }, { x: 500, y: 200 }, 900))
+    act(() => api().selectMany([api().objects[0]!.id], 'replace'))
+    act(() => api().setLayer('below'))
+    act(() => api().clearSelection())
+    act(() => api().selectAll())
+    expect(api().selected).toHaveLength(1) // only what is in front of the text
+    act(() => api().selectAll(true))
+    expect(api().selected).toHaveLength(2)
+  })
 })

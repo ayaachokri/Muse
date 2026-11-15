@@ -1,7 +1,7 @@
-import { useId, type ReactElement, type ReactNode } from 'react'
+import { useId, useState, type ReactElement, type ReactNode } from 'react'
 import type { ShapeName } from '@shared/model/objects'
-import type { NewObjectSpec } from './objectsState'
-import { ZOOM, stepZoom } from './transform'
+import type { NewObjectSpec, StackMove } from './objectsState'
+import { ZOOM, stepZoom, type AlignMode, type DistributeAxis } from './transform'
 import styles from './DeskTray.module.css'
 
 const Svg = ({ children }: { children: ReactNode }): ReactElement => (
@@ -84,6 +84,110 @@ const GLYPHS: Record<string, ReactElement> = {
       <path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />
     </Svg>
   ),
+  lock: (
+    <Svg>
+      <rect x="5" y="11" width="14" height="9" rx="1.5" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </Svg>
+  ),
+  unlock: (
+    <Svg>
+      <rect x="5" y="11" width="14" height="9" rx="1.5" />
+      <path d="M8 11V8a4 4 0 0 1 7.5-2" />
+    </Svg>
+  ),
+  snap: (
+    <Svg>
+      <path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4z" />
+      <path d="M6 7.5h4M14 7.5h4" />
+    </Svg>
+  ),
+  arrange: (
+    <Svg>
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+      <path d="M9 12h6M12 9v6" />
+    </Svg>
+  ),
+  front: (
+    <Svg>
+      <rect x="4" y="9" width="11" height="11" />
+      <rect x="9" y="4" width="11" height="11" fill="currentColor" />
+    </Svg>
+  ),
+  back: (
+    <Svg>
+      <rect x="4" y="9" width="11" height="11" fill="currentColor" />
+      <rect x="9" y="4" width="11" height="11" />
+    </Svg>
+  ),
+  forward: (
+    <Svg>
+      <rect x="4" y="10" width="11" height="10" />
+      <rect x="9" y="4" width="11" height="10" fill="currentColor" fillOpacity="0.25" />
+      <path d="M14.5 11.5V8m-1.7 1.5l1.7-1.7 1.7 1.7" />
+    </Svg>
+  ),
+  backward: (
+    <Svg>
+      <rect x="9" y="4" width="11" height="10" />
+      <rect x="4" y="10" width="11" height="10" fill="currentColor" fillOpacity="0.25" />
+      <path d="M9.5 12.5V16m-1.7-1.5l1.7 1.7 1.7-1.7" />
+    </Svg>
+  ),
+  'align-left': (
+    <Svg>
+      <path d="M4 4v16" />
+      <rect x="7" y="6" width="12" height="4" />
+      <rect x="7" y="14" width="8" height="4" />
+    </Svg>
+  ),
+  'align-center': (
+    <Svg>
+      <path d="M12 4v16" />
+      <rect x="5" y="6" width="14" height="4" />
+      <rect x="8" y="14" width="8" height="4" />
+    </Svg>
+  ),
+  'align-right': (
+    <Svg>
+      <path d="M20 4v16" />
+      <rect x="5" y="6" width="12" height="4" />
+      <rect x="9" y="14" width="8" height="4" />
+    </Svg>
+  ),
+  'align-top': (
+    <Svg>
+      <path d="M4 4h16" />
+      <rect x="6" y="7" width="4" height="12" />
+      <rect x="14" y="7" width="4" height="8" />
+    </Svg>
+  ),
+  'align-middle': (
+    <Svg>
+      <path d="M4 12h16" />
+      <rect x="6" y="5" width="4" height="14" />
+      <rect x="14" y="8" width="4" height="8" />
+    </Svg>
+  ),
+  'align-bottom': (
+    <Svg>
+      <path d="M4 20h16" />
+      <rect x="6" y="5" width="4" height="12" />
+      <rect x="14" y="9" width="4" height="8" />
+    </Svg>
+  ),
+  'space-horizontal': (
+    <Svg>
+      <path d="M4 4v16M20 4v16" />
+      <rect x="9" y="7" width="6" height="10" />
+    </Svg>
+  ),
+  'space-vertical': (
+    <Svg>
+      <path d="M4 4h16M4 20h16" />
+      <rect x="7" y="9" width="10" height="6" />
+    </Svg>
+  ),
   minus: (
     <Svg>
       <path d="M5 12h14" />
@@ -107,38 +211,92 @@ const SHAPES: ReadonlyArray<{ shape: ShapeName; label: string }> = [
   { shape: 'line', label: 'Line' }
 ]
 
+/** What is selected, boiled down to what the tray's keys need to know. */
+export interface TraySelection {
+  count: number
+  /** Selected and not locked: the ones that can be moved, lined up or put behind the text. */
+  free: number
+  locked: number
+  /** Where the selection sits: all behind the text, all in front, or both. */
+  layer: 'above' | 'below' | 'mixed' | null
+}
+
 interface Props {
   open: boolean
   onToggle(): void
   /** Objects on the page, shown on the tag. */
   count: number
-  selectedCount: number
   zoom: number
   onZoom(zoom: number): void
   onAdd(spec: NewObjectSpec): void
+  arrange: boolean
+  onArrange(): void
+  snap: boolean
+  onSnap(): void
+  selection: TraySelection
   onDuplicate(): void
   onRemove(): void
+  onLock(): void
+  onLayer(layer: 'below' | 'above'): void
+  onReorder(how: StackMove): void
+  onAlign(mode: AlignMode): void
+  onDistribute(axis: DistributeAxis): void
 }
 
+const ALIGNS: ReadonlyArray<{ mode: AlignMode; label: string }> = [
+  { mode: 'left', label: 'Align left edges' },
+  { mode: 'center', label: 'Align centres across' },
+  { mode: 'right', label: 'Align right edges' },
+  { mode: 'top', label: 'Align top edges' },
+  { mode: 'middle', label: 'Align centres down' },
+  { mode: 'bottom', label: 'Align bottom edges' }
+]
+
+const ORDERS: ReadonlyArray<{ how: StackMove; label: string; glyph: string; hint: string }> = [
+  { how: 'front', label: 'Bring to front', glyph: 'front', hint: 'Shift+]' },
+  { how: 'forward', label: 'Bring forward', glyph: 'forward', hint: ']' },
+  { how: 'backward', label: 'Send backward', glyph: 'backward', hint: '[' },
+  { how: 'back', label: 'Send to back', glyph: 'back', hint: 'Shift+[' }
+]
+
 /**
- * The desk: a drawer hung under the type tray. Closed, it is a tag and the zoom control; open,
- * it is a case of compartments for putting things on the page.
+ * The desk: a drawer hung under the type tray. Closed, it is a tag, the Snap and Arrange
+ * switches and the zoom control. Open, it has two shallow drawers, one for putting things on the
+ * page and one for handling them once they are there, so the tray never grows past one row.
  */
 export function DeskTray({
   open,
   onToggle,
   count,
-  selectedCount,
   zoom,
   onZoom,
   onAdd,
+  arrange,
+  onArrange,
+  snap,
+  onSnap,
+  selection,
   onDuplicate,
-  onRemove
+  onRemove,
+  onLock,
+  onLayer,
+  onReorder,
+  onAlign,
+  onDistribute
 }: Props): ReactElement {
   const drawerId = useId()
   const percent = Math.round(zoom * 100)
+  const none = selection.count === 0
+  const allLocked = selection.count > 0 && selection.locked === selection.count
+  // Until someone picks a drawer, Arrange mode shows the handling one and writing shows the adding one.
+  const [picked, setPicked] = useState<'add' | 'handle' | 'lineup' | null>(null)
+  const drawer = picked ?? (arrange ? 'handle' : 'add')
   return (
-    <section className={styles.desk} aria-label="Desk: objects and zoom">
+    <section
+      className={styles.desk}
+      aria-label="Desk: objects and zoom"
+      data-arrange={arrange || undefined}
+    >
       <div className={styles.bar}>
         <button
           type="button"
@@ -161,8 +319,36 @@ export function DeskTray({
           </svg>
         </button>
         <span className={styles.count} aria-live="polite">
-          {count === 0 ? 'Nothing on the page yet' : `${count} on the page`}
+          {count === 0 ? 'Nothing yet' : `${count} on the page`}
         </span>
+        <span className={styles.tip}>
+          {arrange ? 'Esc lets go, Esc again leaves' : 'Alt-drag the page to pick several'}
+        </span>
+
+        <button
+          type="button"
+          className={`${styles.key} ${styles.wide}`}
+          onClick={onSnap}
+          aria-pressed={snap}
+          title="Snap to the page and to other objects while dragging. Hold Alt to turn it off for one drag."
+        >
+          {GLYPHS['snap']}
+          <span>Snap</span>
+        </button>
+        <button
+          type="button"
+          className={`${styles.key} ${styles.wide}`}
+          aria-pressed={arrange}
+          onClick={onArrange}
+          title={
+            arrange
+              ? 'Leave Arrange mode and go back to writing (Esc)'
+              : 'Arrange mode: the text is locked and objects behind it can be handled'
+          }
+        >
+          {GLYPHS['arrange']}
+          <span>Arrange</span>
+        </button>
 
         <div className={styles.zoom} role="group" aria-label="Zoom">
           <button
@@ -199,73 +385,208 @@ export function DeskTray({
 
       {open && (
         <div id={drawerId} className={styles.drawer}>
-          <div className={styles.group} role="group" aria-label="Add a note or text">
-            <span className={styles.cap}>Paper</span>
-            <div className={styles.keys}>
+          <div className={styles.tabs} role="tablist" aria-label="Desk drawers">
+            {(['add', 'handle', 'lineup'] as const).map((id) => (
               <button
+                key={id}
                 type="button"
-                className={`${styles.key} ${styles.wide}`}
-                onClick={() => onAdd({ kind: 'sticky' })}
+                role="tab"
+                className={styles.tab}
+                aria-selected={drawer === id}
+                aria-controls={`${drawerId}-${id}`}
+                onClick={() => setPicked(id)}
               >
-                {GLYPHS['sticky']}
-                <span>Sticky note</span>
+                {id === 'add' ? 'Add' : id === 'handle' ? 'Handle' : 'Line up'}
               </button>
-              <button
-                type="button"
-                className={`${styles.key} ${styles.wide}`}
-                onClick={() => onAdd({ kind: 'textbox' })}
-              >
-                {GLYPHS['textbox']}
-                <span>Text box</span>
-              </button>
-            </div>
+            ))}
           </div>
 
-          <div className={styles.group} role="group" aria-label="Add a shape">
-            <span className={styles.cap}>Shapes</span>
-            <div className={styles.keys}>
-              {SHAPES.map(({ shape, label }) => (
-                <button
-                  key={shape}
-                  type="button"
-                  className={styles.key}
-                  onClick={() => onAdd({ kind: 'shape', shape })}
-                  aria-label={`Add ${label.toLowerCase()}`}
-                  title={label}
-                >
-                  {GLYPHS[shape]}
-                </button>
-              ))}
-            </div>
-          </div>
+          {drawer === 'add' ? (
+            <div id={`${drawerId}-add`} role="tabpanel" aria-label="Add" className={styles.panel}>
+              <div className={styles.group} role="group" aria-label="Add a note or text">
+                <span className={styles.cap}>Paper</span>
+                <div className={styles.keys}>
+                  <button
+                    type="button"
+                    className={`${styles.key} ${styles.wide}`}
+                    onClick={() => onAdd({ kind: 'sticky' })}
+                  >
+                    {GLYPHS['sticky']}
+                    <span>Sticky note</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.key} ${styles.wide}`}
+                    onClick={() => onAdd({ kind: 'textbox' })}
+                  >
+                    {GLYPHS['textbox']}
+                    <span>Text box</span>
+                  </button>
+                </div>
+              </div>
 
-          <div className={styles.group} role="group" aria-label="Selected objects">
-            <span className={styles.cap}>
-              {selectedCount === 0 ? 'Selection' : `${selectedCount} selected`}
-            </span>
-            <div className={styles.keys}>
-              <button
-                type="button"
-                className={`${styles.key} ${styles.wide}`}
-                onClick={onDuplicate}
-                disabled={selectedCount === 0}
-                title="Duplicate (Ctrl+D)"
-              >
-                {GLYPHS['copy']}
-                <span>Duplicate</span>
-              </button>
-              <button
-                type="button"
-                className={`${styles.key} ${styles.wide}`}
-                onClick={onRemove}
-                disabled={selectedCount === 0}
-                title="Remove (Delete)"
-              >
-                {GLYPHS['trash']}
-                <span>Remove</span>
-              </button>
+              <div className={styles.group} role="group" aria-label="Add a shape">
+                <span className={styles.cap}>Shapes</span>
+                <div className={styles.keys}>
+                  {SHAPES.map(({ shape, label }) => (
+                    <button
+                      key={shape}
+                      type="button"
+                      className={styles.key}
+                      onClick={() => onAdd({ kind: 'shape', shape })}
+                      aria-label={`Add ${label.toLowerCase()}`}
+                      title={label}
+                    >
+                      {GLYPHS[shape]}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
-          </div>
+          ) : drawer === 'handle' ? (
+            <div
+              id={`${drawerId}-handle`}
+              role="tabpanel"
+              aria-label="Handle"
+              className={styles.panel}
+            >
+              <div className={styles.group} role="group" aria-label="Selected objects">
+                <span className={styles.cap}>
+                  {none ? 'Selection' : `${selection.count} selected`}
+                </span>
+                <div className={styles.keys}>
+                  <button
+                    type="button"
+                    className={styles.key}
+                    onClick={onDuplicate}
+                    disabled={none}
+                    aria-label="Duplicate"
+                    title="Duplicate (Ctrl+D)"
+                  >
+                    {GLYPHS['copy']}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.key}
+                    onClick={onRemove}
+                    disabled={none || selection.free === 0}
+                    aria-label="Remove"
+                    title="Remove (Delete)"
+                  >
+                    {GLYPHS['trash']}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.key}
+                    onClick={onLock}
+                    disabled={none}
+                    aria-pressed={allLocked}
+                    aria-label={allLocked ? 'Unlock' : 'Lock'}
+                    title="Lock or unlock (Ctrl+L). A locked object can be selected but not changed."
+                  >
+                    {GLYPHS[allLocked ? 'unlock' : 'lock']}
+                  </button>
+                </div>
+              </div>
+
+              <div
+                className={styles.group}
+                role="group"
+                aria-label="Behind or in front of the text"
+              >
+                <span className={styles.cap}>Layer</span>
+                <div className={styles.keys}>
+                  <button
+                    type="button"
+                    className={styles.key}
+                    onClick={() => onLayer('below')}
+                    disabled={selection.free === 0}
+                    aria-pressed={selection.layer === 'below'}
+                    title="Put the selection behind the text"
+                  >
+                    <span>Behind</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.key}
+                    onClick={() => onLayer('above')}
+                    disabled={selection.free === 0}
+                    aria-pressed={selection.layer === 'above'}
+                    title="Put the selection in front of the text"
+                  >
+                    <span>In front</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className={styles.group} role="group" aria-label="Stacking order">
+                <span className={styles.cap}>Order</span>
+                <div className={styles.keys}>
+                  {ORDERS.map(({ how, label, glyph, hint }) => (
+                    <button
+                      key={how}
+                      type="button"
+                      className={styles.key}
+                      onClick={() => onReorder(how)}
+                      disabled={none}
+                      aria-label={label}
+                      title={`${label} (${hint})`}
+                    >
+                      {GLYPHS[glyph]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div
+              id={`${drawerId}-lineup`}
+              role="tabpanel"
+              aria-label="Line up"
+              className={styles.panel}
+            >
+              <div className={styles.group} role="group" aria-label="Line up and space out">
+                <span className={styles.cap}>
+                  {selection.free < 2 ? 'Line up · pick two or more' : 'Line up'}
+                </span>
+                <div className={styles.keys}>
+                  {ALIGNS.map(({ mode, label }) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      className={styles.key}
+                      onClick={() => onAlign(mode)}
+                      disabled={selection.free < 2}
+                      aria-label={label}
+                      title={label}
+                    >
+                      {GLYPHS[`align-${mode}`]}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className={styles.key}
+                    onClick={() => onDistribute('horizontal')}
+                    disabled={selection.free < 3}
+                    aria-label="Space evenly across"
+                    title="Space evenly across (needs three or more)"
+                  >
+                    {GLYPHS['space-horizontal']}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.key}
+                    onClick={() => onDistribute('vertical')}
+                    disabled={selection.free < 3}
+                    aria-label="Space evenly down"
+                    title="Space evenly down (needs three or more)"
+                  >
+                    {GLYPHS['space-vertical']}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </section>

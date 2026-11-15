@@ -28,6 +28,7 @@ import { DeskTray } from '../objects/DeskTray'
 import { ObjectLayer } from '../objects/ObjectLayer'
 import type { NewObjectSpec } from '../objects/objectsState'
 import { pageHeightFor } from '../objects/transform'
+import { useMarquee } from '../objects/useMarquee'
 import { useObjects } from '../objects/useObjects'
 import { useWindowCloseGuard } from './useWindowCloseGuard'
 import { toPageStyle } from '../../themes/noteTheme'
@@ -76,7 +77,27 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
   const objectsRef = objects.objectsRef
   const [zoom, setZoom] = useState(1)
   const [deskOpen, setDeskOpen] = useState(true)
+  // Arrange mode: the text is read-only so objects, behind it as well as in front, can be handled.
+  const [arrange, setArrange] = useState(false)
+  const [snap, setSnap] = useState(true)
   const sheetRef = useRef<HTMLElement>(null)
+  const marquee = useMarquee({
+    zoom,
+    always: arrange,
+    // In Arrange mode a marquee can reach behind the text; otherwise only what sits in front.
+    getObjects: () =>
+      arrange
+        ? objectsRef.current.objects
+        : objectsRef.current.objects.filter((o) => o.layer === 'above'),
+    onPick: objects.selectMany,
+    // Move the keyboard to the first picked object, so arrows, resize and rotate work at once.
+    onPicked: (ids) =>
+      requestAnimationFrame(() =>
+        sheetRef.current
+          ?.querySelector<HTMLElement>(`[data-object-id="${ids[0]}"]`)
+          ?.focus({ preventScroll: true })
+      )
+  })
   const styleRef = appearance.styleRef
   // When the picker closes its own buttons disappear, so hand focus back to the button that opened it.
   const closePicker = (how: () => void) => () => {
@@ -322,6 +343,44 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
   const status = statusOf(session)
 
   // ───────── objects ─────────
+  const { clearSelection } = objects
+  const enterArrange = useCallback(() => {
+    clearSelection()
+    setArrange(true)
+    editor.setEditable(false)
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  }, [clearSelection, editor])
+  const exitArrange = useCallback(() => {
+    clearSelection()
+    setArrange(false)
+    editor.setEditable(true)
+    editor.commands.focus()
+  }, [clearSelection, editor])
+  // Esc anywhere leaves Arrange mode. An object that has the focus handles Esc itself first
+  // (the first press lets go of the selection), so this only acts when nothing else did.
+  useEffect(() => {
+    if (!arrange) return
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) exitArrange()
+    }
+    window.addEventListener('keydown', onEscape)
+    return () => window.removeEventListener('keydown', onEscape)
+  }, [arrange, exitArrange])
+
+  const chosen = objects.objects.filter((o) => objects.selected.includes(o.id))
+  const layersChosen = new Set(chosen.map((o) => o.layer))
+  const traySelection = {
+    count: chosen.length,
+    free: chosen.filter((o) => !o.locked).length,
+    locked: chosen.filter((o) => o.locked).length,
+    layer: (layersChosen.size === 0
+      ? null
+      : layersChosen.size === 1
+        ? [...layersChosen][0]
+        : 'mixed') as 'above' | 'below' | 'mixed' | null
+  }
+  const toggleLock = () =>
+    objects.lock(!(traySelection.count > 0 && traySelection.locked === traySelection.count))
   /** Put a new object in the middle of what is on screen, in page pixels. */
   const addObject = (spec: NewObjectSpec) => {
     const sheet = sheetRef.current
@@ -342,7 +401,7 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
   // Pressing on the page itself (not on an object) lets go of the selection.
   const clearOnPageClick = (e: React.PointerEvent) => {
     if (objects.selected.length === 0) return
-    if (!(e.target instanceof Element) || !e.target.closest('[data-object-id]'))
+    if (!(e.target instanceof Element) || !e.target.closest('[data-object-id], [data-group-box]'))
       objects.clearSelection()
   }
   // The page grows to cover its lowest object, so nothing ends up cut off or out of reach.
@@ -358,9 +417,17 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
       objects={objects.objects}
       selected={objects.selected}
       zoom={zoom}
-      interactive={layer === 'above'}
+      interactive={layer === 'above' || arrange}
+      arrange={arrange}
+      snap={snap}
       onSelect={objects.select}
       onMove={objects.moveBy}
+      onSetBoxes={objects.setBoxes}
+      onTransform={objects.transform}
+      onSelectAll={() => objects.selectAll(arrange)}
+      onExitArrange={exitArrange}
+      onLock={toggleLock}
+      onReorder={objects.reorder}
       onRemove={objects.remove}
       onDuplicate={objects.duplicate}
       onClearSelection={objects.clearSelection}
@@ -437,7 +504,16 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
           open={deskOpen}
           onToggle={() => setDeskOpen((v) => !v)}
           count={objects.objects.length}
-          selectedCount={objects.selected.length}
+          selection={traySelection}
+          arrange={arrange}
+          onArrange={() => (arrange ? exitArrange() : enterArrange())}
+          snap={snap}
+          onSnap={() => setSnap((v) => !v)}
+          onLock={toggleLock}
+          onLayer={objects.setLayer}
+          onReorder={objects.reorder}
+          onAlign={objects.align}
+          onDistribute={objects.distribute}
           zoom={zoom}
           onZoom={setZoom}
           onAdd={addObject}
@@ -458,14 +534,21 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
             ref={sheetRef}
             className={styles.sheet}
             style={sheetStyle}
-            onPointerDownCapture={clearOnPageClick}
+            onPointerDownCapture={(e) => {
+              if (!marquee.start(e)) clearOnPageClick(e)
+            }}
+            onPointerMove={marquee.move}
+            onPointerUp={marquee.end}
+            onPointerCancel={marquee.cancel}
             data-role="sheet"
+            data-arrange={arrange || undefined}
             data-pattern={page.pattern}
             data-frame={page.frame}
             data-shadow={page.shadow}
             data-checkbox={page.checkbox}
           >
             {objectLayer('below')}
+            <div ref={marquee.boxRef} className={styles.marquee} data-layer="marquee" aria-hidden />
             <input
               ref={titleInput}
               data-role="title"
@@ -475,6 +558,7 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
               maxLength={300}
               placeholder="Untitled page"
               aria-label="Page title"
+              readOnly={arrange}
               autoComplete="off"
               onChange={(e) => {
                 titleRef.current = e.target.value

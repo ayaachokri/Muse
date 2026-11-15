@@ -10,7 +10,18 @@ import {
   newObject,
   placeNew,
   removeSelected,
-  select
+  alignSelected,
+  distributeSelected,
+  keepsProportions,
+  reorderSelected,
+  selectEverything,
+  setLayerSelected,
+  setLocked,
+  select,
+  selectIds,
+  selectLayer,
+  setBoxes,
+  transformSelected
 } from '../../src/renderer/src/features/objects/objectsState'
 
 const at = { x: 100.4, y: 50.6 }
@@ -181,5 +192,297 @@ describe('placeNew', () => {
     let s = emptyObjects()
     for (let i = 0; i < 40; i++) s = addObject(s, place(s))
     expect(validateObjects(s.objects as SceneObject[])).toBeNull()
+  })
+})
+
+const boxOf = (o: SceneObject) => ({ x: o.x, y: o.y, w: o.w, h: o.h, rotation: o.rotation })
+const shapeObj = (shape: 'star' | 'line' | 'rect' = 'star'): SceneObject =>
+  newObject({ kind: 'shape', shape }, randomUUID(), { x: 200, y: 200 })
+const picked = (...os: SceneObject[]) => {
+  let s = emptyObjects(os)
+  os.forEach((o, i) => {
+    s = select(s, o.id, i === 0 ? 'replace' : 'toggle')
+  })
+  return s
+}
+
+describe('keepsProportions', () => {
+  it('locks pictures, stickers and most shapes; frees notes, text, tape and lines', () => {
+    expect(keepsProportions(shapeObj('star'))).toBe(true)
+    expect(keepsProportions(shapeObj('rect'))).toBe(true)
+    expect(keepsProportions(shapeObj('line'))).toBe(false)
+    expect(keepsProportions(newObject({ kind: 'shape', shape: 'tape' }, randomUUID(), at))).toBe(
+      false
+    )
+    expect(keepsProportions(sticky())).toBe(false)
+    expect(keepsProportions(newObject({ kind: 'textbox' }, randomUUID(), at))).toBe(false)
+    const picture = { ...sticky(), kind: 'image' } as unknown as SceneObject
+    expect(keepsProportions(picture)).toBe(true)
+  })
+})
+
+describe('setBoxes', () => {
+  it('replaces geometry, rounded for storage, and keeps everything else', () => {
+    const a = sticky()
+    const out = setBoxes(
+      emptyObjects([a]),
+      new Map([[a.id, { x: 10.126, y: 20, w: 99.999, h: 50, rotation: 359.999 }]])
+    )
+    expect(out.objects[0]).toMatchObject({
+      x: 10.13,
+      y: 20,
+      w: 100,
+      h: 50,
+      rotation: 0,
+      kind: 'sticky',
+      id: a.id
+    })
+  })
+  it('skips a locked object, and returns the same state when nothing changes', () => {
+    const a = { ...sticky(), locked: true }
+    const s = emptyObjects([a])
+    expect(setBoxes(s, new Map([[a.id, { ...boxOf(a), x: 999 }]]))).toBe(s)
+    const b = sticky()
+    const t = emptyObjects([b])
+    expect(setBoxes(t, new Map([[b.id, boxOf(b)]]))).toBe(t)
+  })
+})
+
+describe('selectIds and selectLayer', () => {
+  it('replaces or adds, ignores unknown ids and repeats, and keeps order', () => {
+    const { a, b, c, state } = three()
+    expect(selectIds(state, [b.id, 'nope', b.id], 'replace').selected).toEqual([b.id])
+    const s = selectIds(state, [a.id], 'replace')
+    expect(selectIds(s, [c.id, a.id], 'add').selected).toEqual([a.id, c.id])
+    expect(selectIds(s, [a.id], 'replace')).toBe(s)
+  })
+  it('selects every object in a layer', () => {
+    const { a, b, c } = three()
+    const below = { ...b, layer: 'below' as const }
+    const s = selectLayer(emptyObjects([a, below, c]), 'above')
+    expect(s.selected).toEqual([a.id, c.id])
+  })
+})
+
+describe('transformSelected (the keyboard way to resize and rotate)', () => {
+  it('grows a free object by the key amount from its top-left corner', () => {
+    const a = sticky()
+    const out = transformSelected(picked(a), { type: 'resize', dx: 10, dy: 0 })
+    expect(out.objects[0]).toMatchObject({ x: a.x, y: a.y, w: a.w + 10, h: a.h })
+    const down = transformSelected(picked(a), { type: 'resize', dx: 0, dy: -10 })
+    expect(down.objects[0]).toMatchObject({ x: a.x, y: a.y, w: a.w, h: a.h - 10 })
+  })
+  it('keeps proportions for a locked-by-default object, growing AND shrinking', () => {
+    const a = shapeObj('star') // 140 × 140
+    const grown = transformSelected(picked(a), { type: 'resize', dx: 14, dy: 0 })
+    expect(grown.objects[0]).toMatchObject({ w: 154, h: 154 })
+    const shrunk = transformSelected(picked(a), { type: 'resize', dx: -14, dy: 0 })
+    expect(shrunk.objects[0]).toMatchObject({ w: 126, h: 126 })
+    const byHeight = transformSelected(picked(a), { type: 'resize', dx: 0, dy: -14 })
+    expect(byHeight.objects[0]).toMatchObject({ w: 126, h: 126 })
+  })
+  it('resizes along the object’s own directions when it is turned', () => {
+    const a = { ...sticky(), rotation: 90 }
+    const out = transformSelected(picked(a), { type: 'resize', dx: 20, dy: 0 })
+    expect(out.objects[0]).toMatchObject({ w: a.w + 20, h: a.h, rotation: 90 })
+    // the top-left corner of the turned box has not moved on the page
+    const corner = (o: SceneObject) => {
+      const t = (o.rotation * Math.PI) / 180
+      const lx = -o.w / 2
+      const ly = -o.h / 2
+      return {
+        x: o.x + o.w / 2 + lx * Math.cos(t) - ly * Math.sin(t),
+        y: o.y + o.h / 2 + lx * Math.sin(t) + ly * Math.cos(t)
+      }
+    }
+    const before = corner(a)
+    const after = corner(out.objects[0] as SceneObject)
+    expect(after.x).toBeCloseTo(before.x, 1)
+    expect(after.y).toBeCloseTo(before.y, 1)
+  })
+  it('rotates one object about its own centre, wrapping at 360', () => {
+    const a = sticky()
+    const out = transformSelected(picked(a), { type: 'rotate', deg: -15 })
+    expect(out.objects[0]).toMatchObject({ rotation: 345, x: a.x, y: a.y, w: a.w, h: a.h })
+  })
+  it('rotates and resizes several as one group', () => {
+    const a = sticky()
+    const b = { ...sticky(), x: a.x + 300 }
+    const turned = transformSelected(picked(a, b), { type: 'rotate', deg: 90 })
+    expect(turned.objects.map((o) => o.rotation)).toEqual([90, 90])
+    const gap = (os: readonly SceneObject[]) => Math.hypot(os[1]!.x - os[0]!.x, os[1]!.y - os[0]!.y)
+    expect(gap(turned.objects)).toBeCloseTo(300, 1)
+    const grown = transformSelected(picked(a, b), { type: 'resize', dx: 50, dy: 0 })
+    expect(grown.objects[0]!.w / grown.objects[0]!.h).toBeCloseTo(1, 6)
+    expect(grown.objects[0]!.w).toBeGreaterThan(a.w)
+    const smaller = transformSelected(picked(a, b), { type: 'resize', dx: -50, dy: 0 })
+    expect(smaller.objects[0]!.w).toBeLessThan(a.w)
+  })
+  it('leaves locked objects alone and does nothing with an empty selection', () => {
+    const a = { ...sticky(), locked: true }
+    const s = picked(a)
+    expect(transformSelected(s, { type: 'rotate', deg: 10 })).toBe(s)
+    const { state } = three()
+    expect(transformSelected(state, { type: 'rotate', deg: 10 })).toBe(state)
+  })
+  it('stops at the minimum size', () => {
+    const a = { ...sticky(), w: 9, h: 9 }
+    const out = transformSelected(picked(a), { type: 'resize', dx: -50, dy: 0 })
+    expect(out.objects[0]!.w).toBeGreaterThanOrEqual(8)
+  })
+  it('always leaves a valid object', () => {
+    const out = transformSelected(picked(shapeObj('star')), { type: 'rotate', deg: 400 })
+    expect(validateObjects(out.objects as SceneObject[])).toBeNull()
+  })
+})
+
+const ordered = (s: { objects: readonly SceneObject[] }) => s.objects.map((o) => o.id)
+const four = () => {
+  const [a, b, c, d] = [sticky(), sticky(), sticky(), sticky()] as [
+    SceneObject,
+    SceneObject,
+    SceneObject,
+    SceneObject
+  ]
+  return { a, b, c, d, state: emptyObjects([a, b, c, d]) }
+}
+
+describe('setLocked', () => {
+  it('locks and unlocks the selection, and reports no change when there is none', () => {
+    const { a, b, state } = four()
+    const s = select(state, a.id, 'replace')
+    const locked = setLocked(s, true)
+    expect(locked.objects.map((o) => o.locked)).toEqual([true, false, false, false])
+    expect(setLocked(locked, true)).toBe(locked)
+    expect(setLocked(locked, false).objects[0]?.locked).toBe(false)
+    expect(setLocked(state, true)).toBe(state)
+    expect(b.locked).toBe(false)
+  })
+})
+
+describe('setLayerSelected', () => {
+  it('moves the selection behind the text, on top of that layer, keeping selection', () => {
+    const { a, b, c, d, state } = four()
+    const behind = setLayerSelected(
+      selectIds(emptyObjects([a, { ...b, layer: 'below' }, c, d]), [a.id, c.id], 'replace'),
+      'below'
+    )
+    expect(behind.objects.filter((o) => o.layer === 'below').map((o) => o.id)).toEqual([
+      b.id,
+      a.id,
+      c.id
+    ])
+    expect(behind.selected).toEqual([a.id, c.id])
+    expect(state.objects).toHaveLength(4)
+  })
+  it('skips locked objects and does nothing when already there', () => {
+    const { a, b } = four()
+    const s = selectIds(emptyObjects([{ ...a, locked: true }, b]), [a.id], 'replace')
+    expect(setLayerSelected(s, 'below')).toBe(s)
+    const t = selectIds(emptyObjects([a, b]), [a.id], 'replace')
+    expect(setLayerSelected(t, 'above')).toBe(t)
+  })
+})
+
+describe('reorderSelected', () => {
+  it('forward and backward move one step past an unselected neighbour', () => {
+    const { a, b, c, d, state } = four()
+    const s = select(state, b.id, 'replace')
+    expect(ordered(reorderSelected(s, 'forward'))).toEqual([a.id, c.id, b.id, d.id])
+    expect(ordered(reorderSelected(s, 'backward'))).toEqual([b.id, a.id, c.id, d.id])
+  })
+  it('front and back go to the ends', () => {
+    const { a, b, c, d, state } = four()
+    const s = select(state, b.id, 'replace')
+    expect(ordered(reorderSelected(s, 'front'))).toEqual([a.id, c.id, d.id, b.id])
+    expect(ordered(reorderSelected(select(state, c.id, 'replace'), 'back'))).toEqual([
+      c.id,
+      a.id,
+      b.id,
+      d.id
+    ])
+  })
+  it('a selected block moves together and keeps its order', () => {
+    const { a, b, c, d, state } = four()
+    const s = selectIds(state, [b.id, c.id], 'replace')
+    expect(ordered(reorderSelected(s, 'forward'))).toEqual([a.id, d.id, b.id, c.id])
+    expect(ordered(reorderSelected(s, 'backward'))).toEqual([b.id, c.id, a.id, d.id])
+  })
+  it('does nothing at the ends', () => {
+    const { a, d, state } = four()
+    const top = select(state, d.id, 'replace')
+    expect(reorderSelected(top, 'forward')).toBe(top)
+    expect(reorderSelected(top, 'front')).toBe(top)
+    const bottom = select(state, a.id, 'replace')
+    expect(reorderSelected(bottom, 'backward')).toBe(bottom)
+    expect(reorderSelected(bottom, 'back')).toBe(bottom)
+  })
+  it('works within a layer only, so objects behind the text never jump in front of it', () => {
+    const { a, b, c, d } = four()
+    const mixed = emptyObjects([
+      a,
+      { ...b, layer: 'below' as const },
+      c,
+      { ...d, layer: 'below' as const }
+    ])
+    const s = select(mixed, b.id, 'replace')
+    const out = reorderSelected(s, 'front')
+    expect(out.objects.filter((o) => o.layer === 'below').map((o) => o.id)).toEqual([d.id, b.id])
+    expect(out.objects.filter((o) => o.layer === 'above').map((o) => o.id)).toEqual([a.id, c.id])
+  })
+  it('lets a locked object change its place in the stack', () => {
+    const { a, b } = four()
+    const s = select(emptyObjects([{ ...a, locked: true }, b]), a.id, 'replace')
+    expect(ordered(reorderSelected(s, 'front'))).toEqual([b.id, a.id])
+  })
+})
+
+describe('alignSelected and distributeSelected', () => {
+  const at3 = () => {
+    const mk = (x: number, y: number) => ({ ...sticky(), x, y, w: 60, h: 40 })
+    const [a, b, c] = [mk(100, 50), mk(300, 120), mk(700, 300)] as [
+      SceneObject,
+      SceneObject,
+      SceneObject
+    ]
+    return { a, b, c, s: selectIds(emptyObjects([a, b, c]), [a.id, b.id, c.id], 'replace') }
+  }
+  it('aligns the selection, leaving sizes alone', () => {
+    const { s } = at3()
+    const out = alignSelected(s, 'left')
+    expect(out.objects.map((o) => o.x)).toEqual([100, 100, 100])
+    expect(out.objects.every((o) => o.w === 60 && o.h === 40)).toBe(true)
+  })
+  it('needs two for aligning and three for spacing, and ignores locked objects', () => {
+    const { a, b, c, s } = at3()
+    const one = select(s, a.id, 'replace')
+    expect(alignSelected(one, 'left')).toBe(one)
+    const two = selectIds(s, [a.id, b.id], 'replace')
+    expect(distributeSelected(two, 'horizontal')).toBe(two)
+    const lockedB = selectIds(
+      emptyObjects([a, { ...b, locked: true }, c]),
+      [a.id, b.id, c.id],
+      'replace'
+    )
+    expect(distributeSelected(lockedB, 'horizontal')).toBe(lockedB) // only two are free
+    const out = alignSelected(lockedB, 'left')
+    expect(out.objects[1]?.x).toBe(300) // the locked one did not move
+    expect(out.objects[2]?.x).toBe(100)
+  })
+  it('spaces the middle one evenly', () => {
+    const { s } = at3()
+    const out = distributeSelected(s, 'horizontal')
+    const [a, b, c] = out.objects as [SceneObject, SceneObject, SceneObject]
+    expect(b.x - (a.x + a.w)).toBeCloseTo(c.x - (b.x + b.w), 6)
+    expect(a.x).toBe(100)
+    expect(c.x).toBe(700)
+  })
+})
+
+describe('selectEverything', () => {
+  it('selects both layers', () => {
+    const { a, b, c } = three()
+    const s = selectEverything(emptyObjects([a, { ...b, layer: 'below' as const }, c]))
+    expect(s.selected).toHaveLength(3)
   })
 })

@@ -300,7 +300,9 @@ try {
     await sleep(300)
     check(
       'editor: the aesthetic picker offers plain paper and all 14 spines',
-      (await call(`document.querySelectorAll('[role=tab]').length`)) === 14 &&
+      (await call(
+        `document.querySelectorAll('section[aria-label^="Choose"] [role=tab]').length`
+      )) === 14 &&
         (await call(
           `[...document.querySelectorAll('section[aria-label^="Choose"] button')].some((b) => b.textContent.trim() === 'Plain paper')`
         )) === true
@@ -1080,20 +1082,23 @@ try {
   // Objects on the page (Phase 5 · 5d): real mouse and keyboard input in the real editor.
   {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms))
-    const mouse = (type, x, y) =>
+    const mouse = (type, x, y, modifiers = 0) =>
       page.send('Input.dispatchMouseEvent', {
         type,
         x,
         y,
         button: 'left',
         buttons: type === 'mouseReleased' ? 0 : 1,
-        clickCount: 1
+        clickCount: 1,
+        modifiers
       })
+    // Alt held: snapping is on by default, and these checks are about exact distances.
     const dragBy = async (x0, y0, dx, dy) => {
       await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0, y: y0 })
-      await mouse('mousePressed', x0, y0)
-      for (let i = 1; i <= 8; i++) await mouse('mouseMoved', x0 + (dx * i) / 8, y0 + (dy * i) / 8)
-      await mouse('mouseReleased', x0 + dx, y0 + dy)
+      await mouse('mousePressed', x0, y0, 1)
+      for (let i = 1; i <= 8; i++)
+        await mouse('mouseMoved', x0 + (dx * i) / 8, y0 + (dy * i) / 8, 1)
+      await mouse('mouseReleased', x0 + dx, y0 + dy, 1)
       await wait(120)
     }
     const clickAt = async (x, y) => {
@@ -1387,6 +1392,1026 @@ try {
       (await rectOf('article[data-role="sheet"]')).h >= 1600,
       String((await rectOf('article[data-role="sheet"]')).h)
     )
+  }
+
+  // Resizing, turning and selecting several objects (Phase 5 · 5e): real mouse and keyboard input.
+  {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    await page.send('Emulation.setDeviceMetricsOverride', {
+      width: 1280,
+      height: 1100,
+      deviceScaleFactor: 1,
+      mobile: false
+    })
+    await wait(400)
+    const mouse = (type, x, y, extra = {}) =>
+      page.send('Input.dispatchMouseEvent', {
+        type,
+        x,
+        y,
+        button: 'left',
+        buttons: type === 'mouseReleased' ? 0 : 1,
+        clickCount: 1,
+        ...extra
+      })
+    const codes = {
+      ArrowLeft: 37,
+      ArrowUp: 38,
+      ArrowRight: 39,
+      ArrowDown: 40,
+      Delete: 46,
+      Escape: 27,
+      a: 65,
+      s: 83,
+      d: 68
+    }
+    const app = {
+      ev: (expression) => page.evaluate(expression),
+      send: (method, params) => page.send(method, params),
+      mouse,
+      rect: (selector) =>
+        page.evaluate(
+          `(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, cx: r.x + r.width / 2, cy: r.y + r.height / 2 } })()`
+        ),
+      drag: async (x0, y0, x1, y1, steps = 8, extra = {}) => {
+        await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0, y: y0 })
+        await mouse('mousePressed', x0, y0, extra)
+        for (let i = 1; i <= steps; i++)
+          await mouse(
+            'mouseMoved',
+            x0 + ((x1 - x0) * i) / steps,
+            y0 + ((y1 - y0) * i) / steps,
+            extra
+          )
+        await mouse('mouseReleased', x1, y1, extra)
+        await wait(120)
+      },
+      click: async (x, y, extra = {}) => {
+        await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+        await mouse('mousePressed', x, y, extra)
+        await mouse('mouseReleased', x, y, extra)
+        await wait(80)
+      },
+      key: async (key, extra = {}) => {
+        for (const type of ['keyDown', 'keyUp'])
+          await page.send('Input.dispatchKeyEvent', {
+            type,
+            key,
+            code: key,
+            windowsVirtualKeyCode: codes[key] ?? 0,
+            ...extra
+          })
+        await wait(70)
+      }
+    }
+    const near = (a, b, e = 0.6) => Math.abs(a - b) <= e
+    const para = (t) => ({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: t }] }]
+    })
+    const base = (o) => ({
+      id: randomUUID(),
+      layer: 'above',
+      rotation: 0,
+      locked: false,
+      opacity: 1,
+      style: {},
+      ...o
+    })
+    const A = base({ kind: 'sticky', x: 60, y: 20, w: 200, h: 150, text: para('A') })
+    const B = base({ kind: 'shape', shape: 'star', x: 330, y: 20, w: 140, h: 140 })
+    const C = base({
+      kind: 'sticky',
+      x: 140,
+      y: 330,
+      w: 200,
+      h: 100,
+      rotation: 90,
+      text: para('C')
+    })
+    const D = base({ kind: 'shape', shape: 'arrow', x: 460, y: 330, w: 180, h: 100 })
+    const L = base({ kind: 'sticky', x: 700, y: 200, w: 90, h: 90, locked: true, text: para('L') })
+    const E = base({ kind: 'sticky', x: 560, y: 520, w: 120, h: 90, text: para('E') })
+    const F = base({ kind: 'shape', shape: 'star', x: 700, y: 530, w: 80, h: 80 })
+    const get = (id) =>
+      app.ev(
+        `(() => { const e = document.querySelector('[data-object-id="${id}"]'); if (!e) return null; const r = e.style.rotate; return { x: parseFloat(e.style.left), y: parseFloat(e.style.top), w: parseFloat(e.style.width), h: parseFloat(e.style.height), rot: r ? parseFloat(r) : 0, sel: !!e.dataset.selected } })()`
+      )
+    const handle = (id, h) => app.rect(`[data-object-id="${id}"] [data-handle="${h}"]`)
+    const world = (o, lx, ly) => {
+      const t = (o.rot * Math.PI) / 180
+      return {
+        x: o.x + o.w / 2 + lx * Math.cos(t) - ly * Math.sin(t),
+        y: o.y + o.h / 2 + lx * Math.sin(t) + ly * Math.cos(t)
+      }
+    }
+    const dragHandle = async (id, h, dx, dy, extra = {}) => {
+      const r = await handle(id, h)
+      await app.drag(r.cx, r.cy, r.cx + dx, r.cy + dy, 8, extra)
+    }
+    const clickObj = async (id) => {
+      const r = await app.rect(`[data-object-id="${id}"]`)
+      await app.click(r.cx, r.cy)
+    }
+    const zoomTo = async (label) => {
+      await app.ev(
+        `[...document.querySelectorAll('section[aria-label^="Desk"] button')].find(b => (b.getAttribute('aria-label')||'').startsWith('Zoom ${label}')).click()`
+      )
+      await wait(250)
+    }
+    const zoomStep = async (dir, n) => {
+      for (let i = 0; i < n; i++)
+        await app.ev(
+          `[...document.querySelectorAll('section[aria-label^="Desk"] button')].find(b => b.getAttribute('aria-label') === 'Zoom ${dir}').click()`
+        )
+      await wait(250)
+    }
+    const toTop = () =>
+      app.ev(
+        `(() => { let e = document.querySelector('[data-role=sheet]'); while (e) { if (e.scrollTop) e.scrollTop = 0; e = e.parentElement } window.scrollTo(0, 0) })()`
+      )
+    const saveTag = () =>
+      app.ev(`/unsaved changes/i.test(document.body.innerText) ? 'unsaved' : 'saved'`)
+    const made = await app.ev(`window.muse.notes.create({ title: 'Gestures' })`)
+    await app.ev(
+      `window.muse.notes.save(${JSON.stringify({ id: made.data.id, expectedRevision: made.data.revision, title: 'Gestures', content: para('some text'), objects: [A, B, C, D, L, E, F] })})`
+    )
+    await app.ev(`location.hash = '#/notebooks/${made.data.id}'`)
+    await wait(1500)
+    await toTop()
+    await wait(300)
+
+    await clickObj(A.id)
+    check(
+      'one selected object shows 8 resize handles and a rotate handle',
+      (await app.ev(
+        `document.querySelectorAll('[data-object-id="${A.id}"] [data-handle]').length`
+      )) === 9
+    )
+    check(
+      'a locked object shows no handles',
+      (await (async () => {
+        await clickObj(L.id)
+        const n = await app.ev(
+          `document.querySelectorAll('[data-object-id="${L.id}"] [data-handle]').length`
+        )
+        await clickObj(A.id)
+        return n
+      })()) === 0
+    )
+
+    // ── resize, free object ──
+    let a0 = await get(A.id)
+    await dragHandle(A.id, 'se', 40, 20)
+    let a1 = await get(A.id)
+    check(
+      'se handle: a free object grows by the pointer distance, top-left fixed',
+      near(a1.w, a0.w + 40) && near(a1.h, a0.h + 20) && a1.x === a0.x && a1.y === a0.y,
+      JSON.stringify([a0, a1])
+    )
+    a0 = a1
+    await dragHandle(A.id, 'nw', -20, -10)
+    a1 = await get(A.id)
+    check(
+      'nw handle: the bottom-right corner stays where it was',
+      near(a1.x + a1.w, a0.x + a0.w) && near(a1.y + a1.h, a0.y + a0.h) && near(a1.w, a0.w + 20),
+      JSON.stringify([a0, a1])
+    )
+    a0 = a1
+    await dragHandle(A.id, 'e', 25, 90)
+    a1 = await get(A.id)
+    check(
+      'e handle changes only the width',
+      near(a1.w, a0.w + 25) && a1.h === a0.h && a1.x === a0.x && a1.y === a0.y
+    )
+
+    // ── proportion lock ──
+    await clickObj(B.id)
+    let b0 = await get(B.id)
+    await dragHandle(B.id, 'se', 50, 10)
+    let b1 = await get(B.id)
+    check(
+      'a star keeps its proportions by default (follows the larger change)',
+      near(b1.w / b1.h, 1, 0.01) && near(b1.w, b0.w + 50),
+      JSON.stringify([b0, b1])
+    )
+    b0 = b1
+    await dragHandle(B.id, 'se', 40, 10, { modifiers: 8 })
+    b1 = await get(B.id)
+    check(
+      'Shift frees a locked object',
+      near(b1.w, b0.w + 40) && near(b1.h, b0.h + 10),
+      JSON.stringify([b0, b1])
+    )
+    await clickObj(A.id)
+    a0 = await get(A.id)
+    await dragHandle(A.id, 'se', 60, 10, { modifiers: 8 })
+    a1 = await get(A.id)
+    check(
+      'Shift locks a free object to its proportions',
+      near(a1.w / a1.h, a0.w / a0.h, 0.01),
+      JSON.stringify([a0, a1])
+    )
+
+    // ── rotate-then-resize at 100% ──
+    await clickObj(C.id)
+    let c0 = await get(C.id)
+    await dragHandle(C.id, 'e', 0, 20)
+    let c1 = await get(C.id)
+    const fix0 = world(c0, -c0.w / 2, 0),
+      fix1 = world(c1, -c1.w / 2, 0)
+    check(
+      'turned 90°: dragging the east handle DOWN the page widens it; the west edge stays put',
+      near(c1.w, c0.w + 20) &&
+        near(fix0.x, fix1.x, 0.2) &&
+        near(fix0.y, fix1.y, 0.2) &&
+        c1.rot === 90,
+      JSON.stringify([c0, c1])
+    )
+
+    // ── rotate ──
+    await clickObj(A.id)
+    a0 = await get(A.id)
+    const rh = await handle(A.id, 'rotate')
+    const ar = await app.rect(`[data-object-id="${A.id}"]`)
+    const ang0 = Math.atan2(rh.cy - ar.cy, rh.cx - ar.cx)
+    const target = { x: ar.cx + 200, y: ar.cy + 60 }
+    await app.drag(rh.cx, rh.cy, target.x, target.y)
+    a1 = await get(A.id)
+    let expected =
+      (a0.rot + ((Math.atan2(target.y - ar.cy, target.x - ar.cx) - ang0) * 180) / Math.PI + 360) %
+      360
+    check(
+      'rotate handle: the object turns by the angle the pointer sweeps',
+      near(a1.rot, expected, 0.05),
+      `${a1.rot} vs ${expected.toFixed(2)}`
+    )
+    check(
+      'rotating keeps position and size',
+      a1.x === a0.x && a1.y === a0.y && a1.w === a0.w && a1.h === a0.h
+    )
+    await clickObj(D.id)
+    const rhD = await handle(D.id, 'rotate')
+    const arD = await app.rect(`[data-object-id="${D.id}"]`)
+    await app.drag(rhD.cx, rhD.cy, arD.cx + 150, arD.cy - 20, 8, { modifiers: 8 })
+    const d1 = await get(D.id)
+    check('Shift snaps rotation to 15°', d1.rot % 15 === 0 && d1.rot !== 0, String(d1.rot))
+
+    // ── cancel with Esc ──
+    const before = await get(D.id)
+    const se = await handle(D.id, 'se')
+    await app.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: se.cx, y: se.cy })
+    await app.mouse('mousePressed', se.cx, se.cy)
+    await app.mouse('mouseMoved', se.cx + 40, se.cy + 40)
+    const mid = await get(D.id)
+    await app.key('Escape')
+    await app.mouse('mouseReleased', se.cx + 40, se.cy + 40)
+    await wait(150)
+    const after = await get(D.id)
+    check(
+      'Esc during a resize puts the object back',
+      (mid.w !== before.w || mid.h !== before.h) &&
+        JSON.stringify(after) === JSON.stringify(before),
+      JSON.stringify([before, mid, after])
+    )
+    check(
+      'the size tag is hidden again',
+      (await app.ev(`document.querySelector('output')?.hidden`)) === true
+    )
+
+    // ── handles keep their on-screen size at any zoom ──
+    await clickObj(C.id)
+    const hs100 = (await handle(C.id, 'rotate')).w
+    await zoomStep('out', 2)
+    await clickObj(C.id)
+    const hs50 = (await handle(C.id, 'rotate')).w
+    check(
+      'handles stay the same size on screen at 50%',
+      near(hs50, hs100, 1.5),
+      `${hs100} vs ${hs50}`
+    )
+
+    // ── zoom 50%: resize and rotated resize ──
+    await clickObj(B.id)
+    b0 = await get(B.id)
+    await dragHandle(B.id, 'se', 30, 20)
+    b1 = await get(B.id)
+    check(
+      'resize at 50%: a 30 px screen drag is 60 page px (proportions kept)',
+      near(b1.w, b0.w + 60) && near(b1.w / b1.h, b0.w / b0.h, 0.01) && b1.x === b0.x,
+      JSON.stringify([b0, b1])
+    )
+    await clickObj(C.id)
+    c0 = await get(C.id)
+    await dragHandle(C.id, 'e', 0, 10)
+    c1 = await get(C.id)
+    const f0 = world(c0, -c0.w / 2, 0),
+      f1 = world(c1, -c1.w / 2, 0)
+    check(
+      'turned object resized at 50%: width +20 page px, west edge fixed',
+      near(c1.w, c0.w + 20) && near(f0.x, f1.x, 0.2) && near(f0.y, f1.y, 0.2),
+      JSON.stringify([c0, c1])
+    )
+
+    // ── zoom 200% ──
+    await zoomTo('50')
+    await zoomStep('in', 3)
+    await app.ev(
+      `document.querySelector('[data-object-id="${C.id}"]').scrollIntoView({block:'center', inline:'center'})`
+    )
+    await wait(200)
+    await clickObj(C.id)
+    c0 = await get(C.id)
+    await dragHandle(C.id, 'e', 0, 40)
+    c1 = await get(C.id)
+    const g0 = world(c0, -c0.w / 2, 0),
+      g1 = world(c1, -c1.w / 2, 0)
+    check(
+      'turned object resized at 200%: 40 screen px is 20 page px, west edge fixed',
+      near(c1.w, c0.w + 20) && near(g0.x, g1.x, 0.2) && near(g0.y, g1.y, 0.2),
+      JSON.stringify([c0, c1])
+    )
+    const hs200 = (await handle(C.id, 'rotate')).w
+    check(
+      'handles stay the same size on screen at 200%',
+      near(hs200, hs100, 1.5),
+      `${hs100} vs ${hs200}`
+    )
+    await zoomTo('200') // the percentage button: back to 100%
+    await toTop()
+    await wait(300)
+
+    // ── keyboard equivalents ──
+    await clickObj(C.id)
+    c0 = await get(C.id)
+    await app.key('ArrowRight', { modifiers: 2 })
+    c1 = await get(C.id)
+    check(
+      'Ctrl+Right widens by 1',
+      near(c1.w, c0.w + 1, 0.02) && c1.h === c0.h,
+      JSON.stringify([c0, c1])
+    )
+    await app.key('ArrowDown', { modifiers: 2 | 8 })
+    const c2 = await get(C.id)
+    check('Ctrl+Shift+Down makes it 10 taller', near(c2.h, c1.h + 10, 0.02))
+    await app.key('ArrowLeft', { modifiers: 2 })
+    const c3 = await get(C.id)
+    check('Ctrl+Left narrows by 1', near(c3.w, c2.w - 1, 0.02))
+    await app.send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key: '.',
+      code: 'Period',
+      windowsVirtualKeyCode: 190
+    })
+    await app.send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key: '.',
+      code: 'Period',
+      windowsVirtualKeyCode: 190
+    })
+    await wait(80)
+    const c4 = await get(C.id)
+    check(
+      'the full stop key turns it 1° clockwise',
+      near(c4.rot, c3.rot + 1, 0.02),
+      `${c3.rot}→${c4.rot}`
+    )
+    await app.send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key: '<',
+      code: 'Comma',
+      windowsVirtualKeyCode: 188,
+      modifiers: 8
+    })
+    await app.send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key: '<',
+      code: 'Comma',
+      windowsVirtualKeyCode: 188,
+      modifiers: 8
+    })
+    await wait(80)
+    const c5 = await get(C.id)
+    check(
+      'Shift + comma turns it 15° anticlockwise',
+      near(c5.rot, c4.rot - 15, 0.02),
+      `${c4.rot}→${c5.rot}`
+    )
+    check(
+      'keyboard resizing is announced',
+      /Rotated|Size/.test(
+        await app.ev(
+          `document.querySelector('[data-layer="above"] [role="status"]')?.textContent ?? ''`
+        )
+      ),
+      await app.ev(`document.querySelector('[data-layer="above"] [role="status"]')?.textContent`)
+    )
+    await clickObj(L.id)
+    const l0 = await get(L.id)
+    await app.key('ArrowRight', { modifiers: 2 })
+    check(
+      'a locked object ignores keyboard resizing',
+      JSON.stringify(await get(L.id)) === JSON.stringify({ ...l0 })
+    )
+
+    // ── marquee and groups ──
+    await app.click(1100, 600)
+    const ra = await app.rect(`[data-object-id="${E.id}"]`),
+      rb = await app.rect(`[data-object-id="${F.id}"]`)
+    const x0 = Math.min(ra.x, rb.x) - 20,
+      y0 = Math.min(ra.y, rb.y) - 20,
+      x1 = Math.max(ra.x + ra.w, rb.x + rb.w) + 20,
+      y1 = Math.max(ra.y + ra.h, rb.y + rb.h) + 20
+    await app.drag(x0, y0, x1, y1, 10, { modifiers: 1 })
+    const picked = await app.ev(
+      `[...document.querySelectorAll('[data-object-id][data-selected]')].map(e => e.dataset.objectId)`
+    )
+    check(
+      'Alt-drag selects the objects it touches, and only those',
+      picked.length === 2 && picked.includes(E.id) && picked.includes(F.id),
+      JSON.stringify(picked.length)
+    )
+    check(
+      'several selected objects share one outline with corner and rotate handles',
+      (await app.ev(`document.querySelectorAll('[data-group-box] [data-handle]').length`)) === 5
+    )
+    check(
+      'a marquee leaves the text caret and selection alone',
+      (await app.ev(`getSelection().isCollapsed`)) === true
+    )
+    const ga0 = await get(E.id),
+      gb0 = await get(F.id)
+    const gh = await app.rect('[data-group-box] [data-handle="rotate"]'),
+      gbx = await app.rect('[data-group-box]')
+    await app.drag(gh.cx, gh.cy, gbx.cx + 220, gbx.cy, 10)
+    const ga1 = await get(E.id),
+      gb1 = await get(F.id)
+    const dRot = ga1.rot - ga0.rot
+    const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y)
+    const ca0 = { x: ga0.x + ga0.w / 2, y: ga0.y + ga0.h / 2 },
+      cb0 = { x: gb0.x + gb0.w / 2, y: gb0.y + gb0.h / 2 }
+    const ca1 = { x: ga1.x + ga1.w / 2, y: ga1.y + ga1.h / 2 },
+      cb1 = { x: gb1.x + gb1.w / 2, y: gb1.y + gb1.h / 2 }
+    check(
+      'rotating a group turns every member by the same angle',
+      Math.abs(dRot) > 5 && near((gb1.rot - gb0.rot + 360) % 360, (dRot + 360) % 360, 0.05),
+      `A ${ga0.rot}→${ga1.rot}, B ${gb0.rot}→${gb1.rot}`
+    )
+    check(
+      '…and keeps the distance between them',
+      near(dist(ca0, cb0), dist(ca1, cb1), 0.2),
+      `${dist(ca0, cb0).toFixed(2)} vs ${dist(ca1, cb1).toFixed(2)}`
+    )
+    const sa0 = await get(E.id),
+      sb0 = await get(F.id)
+    const sh = await app.rect('[data-group-box] [data-handle="se"]')
+    await app.drag(sh.cx, sh.cy, sh.cx + 60, sh.cy + 60, 8)
+    const sa1 = await get(E.id),
+      sb1 = await get(F.id)
+    check(
+      'dragging a group corner scales the members together (same ratio, proportions kept)',
+      sa1.w > sa0.w &&
+        near(sa1.w / sa0.w, sb1.w / sb0.w, 0.01) &&
+        near(sa1.w / sa1.h, sa0.w / sa0.h, 0.01),
+      `${(sa1.w / sa0.w).toFixed(3)} / ${(sb1.w / sb0.w).toFixed(3)}`
+    )
+    await app.key('ArrowRight')
+    const ka1 = await get(E.id)
+    check('arrow keys move a whole group by 1 px', near(ka1.x, sa1.x + 1, 0.02))
+    await app.key('a', { modifiers: 2 })
+    check(
+      'Ctrl+A selects every object',
+      (await app.ev(`document.querySelectorAll('[data-object-id][data-selected]').length`)) === 7
+    )
+    await app.key('Escape')
+    check(
+      'Esc deselects and returns to the text',
+      (await app.ev(`document.querySelectorAll('[data-object-id][data-selected]').length`)) === 0 &&
+        (await app.ev(`!!document.activeElement?.closest('.ProseMirror')`)) === true
+    )
+
+    // ── persistence ──
+    const snap = { A: await get(A.id), B: await get(B.id), C: await get(C.id), D: await get(D.id) }
+    await app.key('s', { modifiers: 2 })
+    await wait(900)
+    check('saved', (await saveTag()) === 'saved')
+    await app.ev(`location.hash = '#/notebooks'`)
+    await wait(800)
+    await app.ev(`location.hash = '#/notebooks/${made.data.id}'`)
+    await wait(1300)
+    const re = { A: await get(A.id), B: await get(B.id), C: await get(C.id), D: await get(D.id) }
+    check(
+      'sizes and rotations are identical after leaving and coming back',
+      JSON.stringify(re) === JSON.stringify(snap),
+      JSON.stringify([snap.C, re.C])
+    )
+    const stored = (await app.ev(`window.muse.notes.get({ id: '${made.data.id}' })`)).data.objects
+    const sA = stored.find((o) => o.id === A.id)
+    check(
+      'the stored object is valid and matches the page',
+      sA.w === snap.A.w && sA.rotation === snap.A.rot && sA.x === snap.A.x
+    )
+    await page.send('Emulation.clearDeviceMetricsOverride')
+    await wait(300)
+  }
+
+  // Layers, Arrange mode, locking, stacking, snapping and aligning (Phase 5 · 5f): real input.
+  {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    await page.send('Emulation.setDeviceMetricsOverride', {
+      width: 1280,
+      height: 1100,
+      deviceScaleFactor: 1,
+      mobile: false
+    })
+    await wait(400)
+    const mouse = (type, x, y, extra = {}) =>
+      page.send('Input.dispatchMouseEvent', {
+        type,
+        x,
+        y,
+        button: 'left',
+        buttons: type === 'mouseReleased' ? 0 : 1,
+        clickCount: 1,
+        ...extra
+      })
+    const codes = {
+      ArrowLeft: 37,
+      ArrowUp: 38,
+      ArrowRight: 39,
+      ArrowDown: 40,
+      Delete: 46,
+      Escape: 27,
+      a: 65,
+      s: 83,
+      d: 68
+    }
+    const app = {
+      ev: (expression) => page.evaluate(expression),
+      send: (method, params) => page.send(method, params),
+      mouse,
+      rect: (selector) =>
+        page.evaluate(
+          `(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, cx: r.x + r.width / 2, cy: r.y + r.height / 2 } })()`
+        ),
+      drag: async (x0, y0, x1, y1, steps = 8, extra = {}) => {
+        await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0, y: y0 })
+        await mouse('mousePressed', x0, y0, extra)
+        for (let i = 1; i <= steps; i++)
+          await mouse(
+            'mouseMoved',
+            x0 + ((x1 - x0) * i) / steps,
+            y0 + ((y1 - y0) * i) / steps,
+            extra
+          )
+        await mouse('mouseReleased', x1, y1, extra)
+        await wait(120)
+      },
+      click: async (x, y, extra = {}) => {
+        await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+        await mouse('mousePressed', x, y, extra)
+        await mouse('mouseReleased', x, y, extra)
+        await wait(80)
+      },
+      key: async (key, extra = {}) => {
+        for (const type of ['keyDown', 'keyUp'])
+          await page.send('Input.dispatchKeyEvent', {
+            type,
+            key,
+            code: key,
+            windowsVirtualKeyCode: codes[key] ?? 0,
+            ...extra
+          })
+        await wait(70)
+      }
+    }
+    const near = (a, b, e = 0.6) => Math.abs(a - b) <= e
+    const para = (t) => ({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: t }] }]
+    })
+    const base = (o) => ({
+      id: randomUUID(),
+      layer: 'above',
+      rotation: 0,
+      locked: false,
+      opacity: 1,
+      style: {},
+      ...o
+    })
+    const K = base({ kind: 'shape', shape: 'rect', layer: 'below', x: 60, y: 90, w: 340, h: 150 })
+    const U = base({ kind: 'sticky', x: 520, y: 30, w: 150, h: 110, text: para('U') })
+    const P = base({ kind: 'sticky', x: 100, y: 420, w: 100, h: 60, text: para('P') })
+    const Q = base({ kind: 'sticky', x: 300, y: 470, w: 100, h: 60, text: para('Q') })
+    const R = base({ kind: 'sticky', x: 560, y: 430, w: 100, h: 60, text: para('R') })
+    const S1 = base({ kind: 'sticky', x: 600, y: 560, w: 80, h: 80, text: para('1') })
+    const S2 = base({ kind: 'sticky', x: 620, y: 580, w: 80, h: 80, text: para('2') })
+    const S3 = base({ kind: 'sticky', x: 640, y: 600, w: 80, h: 80, text: para('3') })
+    const Z = base({ kind: 'sticky', x: 700, y: 300, w: 90, h: 90, locked: true, text: para('Z') })
+    const get = (id) =>
+      app.ev(
+        `(() => { const e = document.querySelector('[data-object-id="${id}"]'); if (!e) return null; return { x: parseFloat(e.style.left), y: parseFloat(e.style.top), w: parseFloat(e.style.width), h: parseFloat(e.style.height), sel: !!e.dataset.selected, locked: !!e.dataset.locked, layer: e.closest('[data-layer]').dataset.layer } })()`
+      )
+    const order = (layer) =>
+      app.ev(
+        `[...document.querySelectorAll('[data-layer="${layer}"] [data-object-id]')].map(e => e.dataset.objectId)`
+      )
+    const btn = (label) =>
+      app.ev(
+        `(() => { const b = [...document.querySelectorAll('section[aria-label^="Desk"] button')].find(b => (b.getAttribute('aria-label') || b.textContent.trim()) === ${JSON.stringify(label)}); if (!b) return 'missing'; b.click(); return 'ok' })()`
+      )
+    const clickObj = async (id, dx = 0, dy = 0) => {
+      const r = await app.rect(`[data-object-id="${id}"]`)
+      await app.click(r.cx + dx, r.cy + dy)
+    }
+    const toTop = () =>
+      app.ev(
+        `(() => { let e = document.querySelector('[data-role=sheet]'); while (e) { if (e.scrollTop) e.scrollTop = 0; e = e.parentElement } window.scrollTo(0, 0) })()`
+      )
+    const text = () => app.ev(`document.querySelector('.ProseMirror').textContent`)
+    const saveTag = () =>
+      app.ev(`/unsaved changes/i.test(document.body.innerText) ? 'unsaved' : 'saved'`)
+    const made = await app.ev(`window.muse.notes.create({ title: 'Layers' })`)
+    const body = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'text',
+              text: 'The first line of the page sits right above the grey panel behind it, so a click lands on text.'
+            }
+          ]
+        },
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'A second paragraph, also lying over the panel.' }]
+        }
+      ]
+    }
+    await app.ev(
+      `window.muse.notes.save(${JSON.stringify({ id: made.data.id, expectedRevision: made.data.revision, title: 'Layers', content: body, objects: [K, U, P, Q, R, S1, S2, S3, Z] })})`
+    )
+    await app.ev(`location.hash = '#/notebooks/${made.data.id}'`)
+    await wait(1500)
+    await toTop()
+    await wait(300)
+
+    await app.ev(
+      `[...document.querySelectorAll('section[aria-label^="Desk"] [role="tab"]')].find(t => t.textContent.trim() === 'Handle').click()`
+    )
+    await wait(150)
+    // ── layers in text mode ──
+    check('an object behind the text is in the below layer', (await get(K.id)).layer === 'below')
+    const line = await app.ev(
+      `(() => { const p = document.querySelector('.ProseMirror p'); const r = document.createRange(); r.selectNodeContents(p.firstChild); const rs = r.getClientRects()[0]; return { x: rs.x + 60, y: rs.y + rs.height / 2 } })()`
+    )
+    const kRect = await app.rect(`[data-object-id="${K.id}"]`)
+    check(
+      'the click point is over the object behind the text',
+      line.x > kRect.x &&
+        line.x < kRect.x + kRect.w &&
+        line.y > kRect.y &&
+        line.y < kRect.y + kRect.h
+    )
+    await app.click(line.x, line.y)
+    check(
+      'clicking text over an object behind it puts the caret in the text',
+      (await app.ev(`!!document.activeElement?.closest('.ProseMirror')`)) === true &&
+        (await get(K.id)).sel === false
+    )
+    await app.ev(`document.execCommand('insertText', false, 'Z')`)
+    check('and typing goes into the text', (await text()).includes('Z'))
+
+    // ── Arrange mode ──
+    check(
+      'the Arrange switch is off to begin with',
+      (await app.ev(
+        `[...document.querySelectorAll('section[aria-label^="Desk"] button')].find(b => b.textContent.trim() === 'Arrange')?.getAttribute('aria-pressed')`
+      )) === 'false'
+    )
+    await btn('Arrange')
+    await wait(250)
+    check(
+      'Arrange mode makes the text read-only and the title too',
+      (await app.ev(`document.querySelector('.ProseMirror').getAttribute('contenteditable')`)) ===
+        'false' && (await app.ev(`document.querySelector('[data-role=title]').readOnly`)) === true
+    )
+    check(
+      'the page is marked as being arranged',
+      (await app.ev(`!!document.querySelector('[data-role=sheet][data-arrange]')`)) === true
+    )
+    const textBefore = await text()
+    await app.click(line.x, line.y)
+    check(
+      'in Arrange mode the same click now selects the object behind the text',
+      (await get(K.id)).sel === true && (await text()) === textBefore
+    )
+    const k0 = await get(K.id)
+    await app.drag(line.x, line.y, line.x + 70, line.y + 45, 8, { modifiers: 1 }) // Alt: no snapping
+    const k1 = await get(K.id)
+    check(
+      'an object behind the text can be dragged, by exactly the pointer distance',
+      near(k1.x - k0.x, 70) && near(k1.y - k0.y, 45),
+      JSON.stringify([k0, k1])
+    )
+    await app.key('x')
+    check('typing in Arrange mode does not change the text', (await text()) === textBefore)
+
+    // Esc: let go of the selection first, leave the mode second
+    await app.key('Escape')
+    check(
+      'first Esc lets go of the selection and stays in Arrange mode',
+      (await get(K.id)).sel === false &&
+        (await app.ev(`!!document.querySelector('[data-role=sheet][data-arrange]')`)) === true
+    )
+    await app.key('Escape')
+    check(
+      'second Esc leaves Arrange mode and returns to writing',
+      (await app.ev(`!!document.querySelector('[data-role=sheet][data-arrange]')`)) === false &&
+        (await app.ev(`document.querySelector('.ProseMirror').getAttribute('contenteditable')`)) ===
+          'true' &&
+        (await app.ev(`!!document.activeElement?.closest('.ProseMirror')`)) === true
+    )
+
+    // ── a plain drag is a marquee in Arrange mode, and reaches both layers ──
+    await btn('Arrange')
+    await wait(200)
+    const rk = await app.rect(`[data-object-id="${K.id}"]`),
+      ru = await app.rect(`[data-object-id="${U.id}"]`)
+    await app.drag(
+      Math.min(rk.x, ru.x) - 15,
+      Math.min(rk.y, ru.y) - 15,
+      Math.max(rk.x + rk.w, ru.x + ru.w) + 15,
+      Math.max(rk.y + rk.h, ru.y + ru.h) + 15,
+      10
+    )
+    const picked = await app.ev(
+      `[...document.querySelectorAll('[data-object-id][data-selected]')].map(e => e.dataset.objectId)`
+    )
+    check(
+      'a plain drag selects what it touches, behind the text as well as in front',
+      picked.includes(K.id) && picked.includes(U.id) && !picked.includes(P.id),
+      String(picked.length)
+    )
+    await app.key('Escape')
+    await app.key('Escape')
+
+    // ── moving between layers ──
+    await clickObj(U.id)
+    await btn('Behind')
+    await wait(150)
+    const u1 = await get(U.id)
+    check(
+      '"Behind text" moves the object into the layer behind the text',
+      u1.layer === 'below' && u1.sel === true,
+      JSON.stringify(u1)
+    )
+    const ur = await app.rect(`[data-object-id="${U.id}"]`)
+    await app.key('Escape')
+    await app.click(ur.cx, ur.y + 20)
+    check(
+      'behind the text, it no longer takes clicks in text mode',
+      (await get(U.id)).sel === false
+    )
+    await btn('Arrange')
+    await wait(200)
+    await app.click(ur.cx, ur.cy)
+    await btn('In front')
+    await wait(150)
+    check(
+      '"In front" brings it back, on top of its layer',
+      (await get(U.id)).layer === 'above' && (await order('above')).at(-1) === U.id
+    )
+    await app.key('Escape')
+    await app.key('Escape')
+    await wait(100)
+
+    // ── stacking order ──
+    const o0 = await order('above')
+    const s2 = await app.rect(`[data-object-id="${S2.id}"]`)
+    await app.click(s2.x + 6, s2.y + 6)
+    await app.key(']')
+    const o1 = await order('above')
+    check(
+      '] brings the selected object one step forward',
+      o1.indexOf(S2.id) === o0.indexOf(S2.id) + 1
+    )
+    await app.key('[')
+    check(
+      '[ sends it one step back again',
+      JSON.stringify(await order('above')) === JSON.stringify(o0)
+    )
+    await app.key('}', { modifiers: 8 })
+    check('Shift+] brings it to the front', (await order('above')).at(-1) === S2.id)
+    await app.key('{', { modifiers: 8 })
+    check('Shift+[ sends it to the back', (await order('above'))[0] === S2.id)
+    check('stacking changes the page is unsaved', (await saveTag()) === 'unsaved')
+    check(
+      'the change was announced',
+      /front|back|forward|backward/i.test(
+        await app.ev(
+          `document.querySelector('[data-layer="above"] [role="status"]')?.textContent ?? ''`
+        )
+      ),
+      await app.ev(`document.querySelector('[data-layer="above"] [role="status"]')?.textContent`)
+    )
+    await btn('Bring to front')
+    check('the tray button does the same', (await order('above')).at(-1) === S2.id)
+
+    // ── lock ──
+    await clickObj(P.id)
+    await btn('Lock')
+    await wait(100)
+    const p1 = await get(P.id)
+    check(
+      'Lock locks the selected object and shows a padlock',
+      p1.locked &&
+        (await app.ev(`!!document.querySelector('[data-object-id="${P.id}"] svg')`)) === true
+    )
+    await app.drag(
+      (await app.rect(`[data-object-id="${P.id}"]`)).cx,
+      (await app.rect(`[data-object-id="${P.id}"]`)).cy,
+      80,
+      80
+    )
+    const pLocked = await get(P.id)
+    check(
+      'a locked object does not move',
+      pLocked.x === p1.x && pLocked.y === p1.y,
+      JSON.stringify([p1, pLocked])
+    )
+    await app.key('l', { modifiers: 2 })
+    check('Ctrl+L unlocks it', (await get(P.id)).locked === false)
+    const pr = await app.rect(`[data-object-id="${P.id}"]`)
+    const pBefore = await get(P.id)
+    await app.drag(pr.cx, pr.cy, pr.cx + 50, pr.cy + 20, 8, { modifiers: 1 }) // Alt: no snapping
+    const pAfter = await get(P.id)
+    check(
+      'and then it moves again',
+      near(pAfter.x - pBefore.x, 50) && near(pAfter.y - pBefore.y, 20),
+      JSON.stringify([pBefore, pAfter])
+    )
+
+    // ── snapping ──
+    await clickObj(Q.id)
+    const q0 = await get(Q.id),
+      r0 = await get(R.id)
+    const qr = await app.rect(`[data-object-id="${Q.id}"]`)
+    // aim Q's left edge 4 px short of R's left edge, at the same height as nothing else
+    await app.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: qr.cx, y: qr.cy })
+    await app.mouse('mousePressed', qr.cx, qr.cy)
+    const wantDx = r0.x - 4 - q0.x
+    for (let i = 1; i <= 8; i++) await app.mouse('mouseMoved', qr.cx + (wantDx * i) / 8, qr.cy)
+    const guideVisible = await app.ev(`!!document.querySelector('[data-guide="v"]:not([hidden])')`)
+    await app.mouse('mouseReleased', qr.cx + wantDx, qr.cy)
+    await wait(150)
+    const q1 = await get(Q.id)
+    check(
+      'dragging near another object snaps its edge exactly into line',
+      near(q1.x, r0.x, 0.01),
+      `${q1.x} vs ${r0.x}`
+    )
+    check('a guide line is drawn while it is lined up', guideVisible === true)
+    check(
+      'the guide is gone after letting go',
+      (await app.ev(`!!document.querySelector('[data-guide]:not([hidden])')`)) === false
+    )
+    // Alt turns snapping off for the drag
+    const qr2 = await app.rect(`[data-object-id="${Q.id}"]`)
+    await app.drag(qr2.cx, qr2.cy, qr2.cx - 44, qr2.cy, 8, { modifiers: 1 })
+    const q2 = await get(Q.id)
+    check(
+      'holding Alt turns snapping off for that drag',
+      near(q2.x, q1.x - 44, 0.6),
+      `${q1.x} → ${q2.x}`
+    )
+    // snap switch off
+    await btn('Snap')
+    await wait(100)
+    check(
+      'the Snap switch can be turned off',
+      (await app.ev(
+        `[...document.querySelectorAll('section[aria-label^="Desk"] button')].find(b => b.textContent.trim() === 'Snap')?.getAttribute('aria-pressed')`
+      )) === 'false'
+    )
+    const qr3 = await app.rect(`[data-object-id="${Q.id}"]`)
+    const q3a = await get(Q.id)
+    await app.drag(qr3.cx, qr3.cy, qr3.cx + (r0.x - 4 - q3a.x), qr3.cy)
+    check(
+      'with Snap off the object stays exactly where it was dropped',
+      near((await get(Q.id)).x, r0.x - 4, 0.6),
+      String((await get(Q.id)).x)
+    )
+    await btn('Snap')
+    await wait(100)
+    // page edge
+    const qr4 = await app.rect(`[data-object-id="${Q.id}"]`)
+    const q4 = await get(Q.id)
+    await app.drag(qr4.cx, qr4.cy, qr4.cx - q4.x + 4, qr4.cy)
+    check(
+      'it snaps to the left edge of the page',
+      near((await get(Q.id)).x, 0, 0.01),
+      String((await get(Q.id)).x)
+    )
+
+    // ── align and distribute ──
+    await clickObj(P.id)
+    await app.click(
+      (await app.rect(`[data-object-id="${Q.id}"]`)).cx,
+      (await app.rect(`[data-object-id="${Q.id}"]`)).cy,
+      { modifiers: 2 }
+    )
+    await app.click(
+      (await app.rect(`[data-object-id="${R.id}"]`)).cx,
+      (await app.rect(`[data-object-id="${R.id}"]`)).cy,
+      { modifiers: 2 }
+    )
+    check(
+      'three objects are selected',
+      (await app.ev(`document.querySelectorAll('[data-object-id][data-selected]').length`)) === 3
+    )
+    await app.ev(
+      `[...document.querySelectorAll('section[aria-label^="Desk"] [role="tab"]')].find(t => t.textContent.trim() === 'Line up').click()`
+    )
+    await wait(150)
+    const topsBefore = [await get(P.id), await get(Q.id), await get(R.id)].map((o) => o.y)
+    await btn('Align top edges')
+    await wait(100)
+    const ys = [await get(P.id), await get(Q.id), await get(R.id)].map((o) => o.y)
+    check(
+      'Align top edges puts every top on the same line',
+      ys.every((y) => near(y, Math.min(...ys), 0.01)) && near(ys[0], Math.min(...topsBefore), 0.01),
+      JSON.stringify(ys)
+    )
+    const beforeRow = [await get(P.id), await get(Q.id), await get(R.id)]
+    await btn('Space evenly across')
+    await wait(100)
+    const row = [await get(P.id), await get(Q.id), await get(R.id)].sort((a, b) => a.x - b.x)
+    const gap1 = row[1].x - (row[0].x + row[0].w),
+      gap2 = row[2].x - (row[1].x + row[1].w)
+    check('Space evenly across makes the gaps equal', near(gap1, gap2, 0.05), `${gap1} vs ${gap2}`)
+    check(
+      'the outer two did not move',
+      near(row[0].x, Math.min(...beforeRow.map((o) => o.x)), 0.01) &&
+        near(row[2].x + row[2].w, Math.max(...beforeRow.map((o) => o.x + o.w)), 0.01),
+      JSON.stringify([beforeRow.map((o) => o.x), row.map((o) => o.x)])
+    )
+    await btn('Align bottom edges')
+    await wait(100)
+    const bs = [await get(P.id), await get(Q.id), await get(R.id)].map((o) => o.y + o.h)
+    check(
+      'Align bottom edges lines the bottoms up',
+      bs.every((b) => near(b, bs[0], 0.01))
+    )
+    check('a locked object is left out of aligning', (await get(Z.id)).x === 700)
+
+    // ── persistence ──
+    await app.key('Escape')
+    await app.key('s', { modifiers: 2 })
+    await wait(900)
+    const before = {
+      U: await get(U.id),
+      K: await get(K.id),
+      P: await get(P.id),
+      Z: await get(Z.id),
+      ord: await order('above'),
+      below: await order('below')
+    }
+    await app.ev(`location.hash = '#/notebooks'`)
+    await wait(800)
+    await app.ev(`location.hash = '#/notebooks/${made.data.id}'`)
+    await wait(1300)
+    const after = {
+      U: await get(U.id),
+      K: await get(K.id),
+      P: await get(P.id),
+      Z: await get(Z.id),
+      ord: await order('above'),
+      below: await order('below')
+    }
+    const strip = (o) => ({ ...o, sel: false })
+    check(
+      'layers, order, positions and locks all survive leaving and coming back',
+      JSON.stringify({
+        ...after,
+        U: strip(after.U),
+        K: strip(after.K),
+        P: strip(after.P),
+        Z: strip(after.Z)
+      }) ===
+        JSON.stringify({
+          ...before,
+          U: strip(before.U),
+          K: strip(before.K),
+          P: strip(before.P),
+          Z: strip(before.Z)
+        })
+    )
+    check('the locked object is still locked after reopening', (await get(Z.id)).locked === true)
+    await page.send('Emulation.clearDeviceMetricsOverride')
+    await wait(300)
   }
 
   const popup = await page.evaluate(

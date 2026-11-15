@@ -17,7 +17,9 @@ export interface Marquee {
 
 interface Options {
   zoom: number
-  /** The objects a marquee can pick (read when the gesture ends). */
+  /** True in Arrange mode: a plain drag on the page makes the marquee, no Alt needed. */
+  always?: boolean
+  /** The objects a marquee can pick (read when the gesture ends): which layers count is up to the page. */
   getObjects(): readonly SceneObject[]
   onPick(ids: readonly string[], how: 'replace' | 'add'): void
   /** Called with the ids that were picked, so the keyboard can move to them. */
@@ -31,7 +33,7 @@ const overlaps = (a: Rect, b: Rect): boolean =>
  * Alt-drag across the page to select several objects at once. A plain drag stays what it always
  * was, selecting text; the Alt key is what says "I mean the objects".
  */
-export function useMarquee({ zoom, getObjects, onPick, onPicked }: Options): Marquee {
+export function useMarquee({ zoom, always, getObjects, onPick, onPicked }: Options): Marquee {
   const boxRef = useRef<HTMLDivElement>(null)
   const drag = useRef<{
     pointerId: number
@@ -70,7 +72,7 @@ export function useMarquee({ zoom, getObjects, onPick, onPicked }: Options): Mar
   }
 
   const start: Marquee['start'] = (e) => {
-    if (!e.altKey || e.button !== 0 || !boxRef.current) return false
+    if ((!e.altKey && !always) || e.button !== 0 || !boxRef.current) return false
     const target = e.target
     if (
       target instanceof Element &&
@@ -122,7 +124,7 @@ export function useMarquee({ zoom, getObjects, onPick, onPicked }: Options): Mar
       return
     }
     const hit = getObjects()
-      .filter((o) => o.layer === 'above' && overlaps(rect, rotatedBounds(o)))
+      .filter((o) => overlaps(rect, rotatedBounds(o)))
       .map((o) => o.id)
     onPick(hit, d.add ? 'add' : 'replace')
     if (hit.length > 0) onPicked?.(hit)

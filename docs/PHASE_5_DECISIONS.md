@@ -84,6 +84,53 @@ Code: `src/renderer/src/features/objects/*` (`objectsState`, `useObjects`, `Obje
 - Pictures and stickers already stored render, but a bundled sticker shows only a placeholder until the sticker set exists.
 - Checked in the sandbox only (Electron under xvfb, no GPU). Frame times on your PC have not been measured.
 
+## 5e — resizing, turning and selecting several (done)
+
+Code: `ObjectLayer.tsx` (gestures), `useMarquee.ts`, handle styles in `ObjectLayer.module.css`, group maths and cursor angles in `transform.ts`, `setBoxes` / `selectIds` / `transformSelected` in `objectsState.ts`.
+
+- **Handles.** One selected, unlocked object shows eight resize handles and a rotate ring on a short stem. The four corners are invisible targets sitting on the crop marks; the four edges are small paper knobs. Handles and marks scale by 1/zoom, so they stay the same size on screen at any zoom (12 px at 50%, 100% and 200%). Resize cursors turn with the object. A locked object shows none.
+- **Resize** uses the 5a maths. The pointer movement is converted into the object's own directions and the opposite edge or corner stays fixed on the page. Verified through the real handles on a note turned 90° at 50%, 100% and 200%: dragging "east" down the page widens it and the west edge does not move.
+- **Proportions.** Locked by default for pictures, stickers and shapes (except tape and lines); free for sticky notes, text boxes, tape and lines. Shift flips the default for the drag, Alt resizes from the centre. With proportions locked, an edge handle scales both dimensions about the centre line.
+- **Rotate.** The ring turns the object by the angle the pointer sweeps around its centre (measured in screen pixels, so zoom cannot affect it). Shift snaps to 15°. Rotations are always stored in [0, 360).
+- **A small tag** next to the object shows the size or angle while you drag.
+- **Esc during a drag** puts everything back exactly. Only the dragged elements are written to while the pointer moves; the data changes once, on release.
+- **Several objects.** Alt-drag across the page selects every object the band touches (Shift+Alt adds to the selection). A plain drag stays what it always was, selecting text, which is why the marquee needs Alt. Ctrl+A (with an object focused) selects every object. Several selected objects share one dashed outline with corner marks, four corner handles and a rotate ring. A corner scales the whole group uniformly about the opposite corner; the ring turns it about the middle of the outline; arrows and dragging move it. Locked objects stay put and are left out of the outline.
+- **Keyboard equivalents.** Ctrl+arrows resize (Right and Down grow, Left and Up shrink; Shift for 10 px). The comma and full stop keys turn by 1° (Shift: 15°). Both announce the result to screen readers ("Size 210 by 200", "Rotated to 15 degrees", "Group rotated"). With proportions locked, one keystroke changes both sides, so shrinking works.
+- **A bug found and fixed on the way:** pressing the group's handle cleared the selection before the gesture could begin, because the page-click handler only knew about objects. It now also recognises the group outline, and a smoke check covers it.
+
+**Not in 5e, on purpose:** snapping, alignment, distribution and layer order (5f); typing into notes and the inspector (5g); undo (5h).
+
+**Known limits:**
+
+- A group scales uniformly only. Stretching a group would shear members that are turned differently, so it is not offered.
+- Keyboard resize of one object grows it from its top-left corner, in the object's own directions.
+- The marquee selects objects it touches, in the layer above the text, and highlights them when you let go, not while you drag.
+- **Alt-drag was verified with simulated modifier keys.** On Windows, Alt can reveal Electron's hidden menu bar; check on your PC that Alt-drag selects without the menu appearing.
+- No undo yet for any of this (5h).
+
+## 5f — layers, Arrange mode, locking, snapping and lining up (done)
+
+Code: `objectsState.ts` (lock, layer, stacking order, align, distribute), `transform.ts` (`snapMove`, `alignBoxes`, `distributeBoxes`), `ObjectLayer.tsx` (snapping, guides, keys), `DeskTray.tsx`, and `NoteEditor.tsx` (Arrange mode).
+
+- **Behind or in front of the text.** Each object has a layer. In ordinary writing mode only objects in front can be handled, and a click on text that happens to sit over an object behind it puts the caret in the text and does not select the object (checked with real clicks). The tray's Layer keys move the selection between the layers; it lands on top of its new layer.
+- **Arrange mode** is an explicit switch in the Desk bar. While it is on the text and the title are read-only, the writing is dimmed to half strength and the page gets a dashed outline, so there is no doubt which mode you are in. Objects behind the text become reachable, a plain drag across the page makes the marquee (no Alt needed), and Ctrl+A selects both layers. **Esc lets go of the selection; a second Esc leaves the mode** and puts the caret back in the text. The Handle drawer opens by itself.
+- **Stacking order** is the array order within a layer. Bring to front, forward, backward and to back work from the tray and from the keys `]`, `[`, Shift+`]`, Shift+`[`. A selected block moves together and keeps its order; moves stay within the layer, so something behind the text can never jump in front of it. A locked object can still be reordered.
+- **Lock** (button or Ctrl+L). A locked object can be selected but not moved, resized, turned, removed, lined up or moved between layers, and it shows a small padlock. Unlock first.
+- **Snapping** while dragging: the left, middle and right of what you are moving meet the page's left edge, middle and right edge and the top of the page, and the edges and middles of other objects (as turned). The pull is 6 screen pixels at every zoom. Thin guide lines in the aesthetic's accent colour show what lined up. **Hold Alt to turn it off for one drag**; the Snap switch turns it off altogether. Arrow-key nudges are never snapped.
+- **Line up** (own drawer): six alignments against the outline of the selection, and even spacing across or down for three or more (the outer two stay put). Locked objects are left out.
+- **The tray** has two switches in its bar (Snap, Arrange) and three shallow drawers: Add, Handle (selection, layer, order) and Line up. **This was redesigned after looking at it:** the first version put everything in one drawer, which came out four rows tall and would have taken a third of a laptop screen while sticky.
+
+**Two older checks had to change, for honest reasons.** The 5d drag checks now hold Alt, because snapping is on by default and they are about exact distances. And the Phase 4 check that counted every `tab` on the page (expecting exactly 14 spines) is now scoped to the aesthetic picker, since the Desk drawers are tabs too.
+
+**Not in 5f, on purpose:** snapping while resizing or rotating; typing into notes and the inspector (5g); undo (5h).
+
+**Known limits:**
+
+- Objects snap to every other object, including ones far away or behind the text. The bottom of the page is not a snap target (a page has no fixed height).
+- Arrange mode is not remembered between visits.
+- The dimmed writing in Arrange mode (50%) is deliberate and is not meant to be read for long; its contrast was not measured.
+- No undo yet (5h).
+
 ## Planned limits and open points
 
 - **Multi-select (proposal, to confirm in 5e):** move, rotate about the group's centre, and uniform scale. No non-uniform group scaling when members have different rotations, because it would shear them.
@@ -99,8 +146,8 @@ Code: `src/renderer/src/features/objects/*` (`objectsState`, `useObjects`, `Obje
 | 5b   | Object model, Zod schemas, `objects` in `notes:get` / `notes:save`, `asset_refs` in the save transaction. No UI. (done) |
 | 5c   | Asset import (`assets:*` channels, hash, type sniffing, size limit, files in `userData/assets`) (done)                  |
 | 5d   | Object layer in the editor, zoom control, selecting and moving (done)                                                   |
-| 5e   | Resize, rotate, multi-select, marquee                                                                                   |
-| 5f   | Layering (above/below text), Arrange mode, lock, align, snapping, keyboard equivalents                                  |
+| 5e   | Resize, rotate, multi-select, marquee (done)                                                                            |
+| 5f   | Layering (above/below text), Arrange mode, lock, align, snapping, keyboard equivalents (done)                           |
 | 5g   | Sticky and text-box editing, object inspector in the appearance dock, `object.sticky.shadow` decision                   |
 | 5h   | Image and sticker insertion, starter sticker set, object undo/redo                                                      |
 | 5i   | Persistence checks, 200-object performance, accessibility, smoke checks, Phase 5 report                                 |

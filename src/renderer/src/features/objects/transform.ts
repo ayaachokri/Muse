@@ -212,14 +212,62 @@ export function rotateByDrag(
   pointer: Point,
   opts: RotateOptions = {}
 ): Box {
-  const c = centerOf(start)
-  const swept = angleOf(c, pointer) - angleOf(c, startPointer)
-  let rotation = start.rotation + swept
+  return {
+    ...start,
+    rotation: rotateAbout(start.rotation, centerOf(start), startPointer, pointer, opts)
+  }
+}
+
+/**
+ * The rotation a box ends up with when the pointer sweeps from `startPointer` to `pointer`
+ * around `center`. All three points only need to share one coordinate space, so screen pixels
+ * work as well as page pixels: a uniform zoom never changes an angle.
+ */
+export function rotateAbout(
+  startRotation: number,
+  center: Point,
+  startPointer: Point,
+  pointer: Point,
+  opts: RotateOptions = {}
+): number {
+  const swept = angleOf(center, pointer) - angleOf(center, startPointer)
+  let rotation = startRotation + swept
   if (opts.snap) {
     const step = opts.step && opts.step > 0 ? opts.step : 15
     rotation = Math.round(rotation / step) * step
   }
-  return { ...start, rotation: normalizeAngle(rotation) }
+  return normalizeAngle(rotation)
+}
+
+/** The angle a group turns by, for a pointer sweep, optionally snapped to steps. */
+export function sweptAngle(
+  center: Point,
+  startPointer: Point,
+  pointer: Point,
+  opts: RotateOptions = {}
+): number {
+  const swept = angleOf(center, pointer) - angleOf(center, startPointer)
+  if (!opts.snap) return swept
+  const step = opts.step && opts.step > 0 ? opts.step : 15
+  return Math.round(swept / step) * step
+}
+
+const HANDLE_ANGLE: Record<HandleId, number> = {
+  e: 0,
+  se: 45,
+  s: 90,
+  sw: 135,
+  w: 180,
+  nw: 225,
+  n: 270,
+  ne: 315
+}
+const RESIZE_CURSORS = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'] as const
+
+/** The resize cursor that points along a handle once the object has been turned. */
+export function handleCursor(handle: HandleId, rotation: number): string {
+  const effective = (((HANDLE_ANGLE[handle] + rotation) % 180) + 180) % 180
+  return RESIZE_CURSORS[Math.round(effective / 45) % 4] as string
 }
 
 /** Keyboard rotation. */
@@ -243,6 +291,216 @@ export function rotatedBounds(b: Box): { x: number; y: number; w: number; h: num
   const x = Math.min(...xs)
   const y = Math.min(...ys)
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }
+}
+
+// ───────────────────────── several objects at once ─────────────────────────
+
+export interface Rect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export type CornerHandle = 'nw' | 'ne' | 'se' | 'sw'
+
+/** The upright rectangle around a set of (possibly turned) boxes. */
+export function boundsOfBoxes(boxes: readonly Box[]): Rect {
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
+  for (const b of boxes) {
+    const r = rotatedBounds(b)
+    x0 = Math.min(x0, r.x)
+    y0 = Math.min(y0, r.y)
+    x1 = Math.max(x1, r.x + r.w)
+    y1 = Math.max(y1, r.y + r.h)
+  }
+  return boxes.length === 0 ? { x: 0, y: 0, w: 0, h: 0 } : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+}
+
+/** Turn a set of boxes about one point, as a rigid group: positions orbit it, each also turns. */
+export function rotateGroup(boxes: readonly Box[], about: Point, deg: number): Box[] {
+  return boxes.map((b) => {
+    const c = centerOf(b)
+    const r = rotateVector({ x: c.x - about.x, y: c.y - about.y }, deg)
+    return withinLimits({
+      x: about.x + r.x - b.w / 2,
+      y: about.y + r.y - b.h / 2,
+      w: b.w,
+      h: b.h,
+      rotation: b.rotation + deg
+    })
+  })
+}
+
+/**
+ * The range of scale factors that keep every box between the minimum and maximum size. It always
+ * contains 1, because every box already satisfies the limits.
+ */
+export function groupScaleLimits(boxes: readonly Box[]): { min: number; max: number } {
+  let min = 0
+  let max = Infinity
+  for (const b of boxes) {
+    min = Math.max(min, LIMITS.minSize / Math.min(b.w, b.h))
+    max = Math.min(max, LIMITS.maxSize / Math.max(b.w, b.h))
+  }
+  return { min: Math.min(min, 1), max: Math.max(max, 1) }
+}
+
+/** Scale a set of boxes uniformly about `anchor`. Shapes keep their proportions and turn. */
+export function scaleGroup(boxes: readonly Box[], anchor: Point, factor: number): Box[] {
+  const { min, max } = groupScaleLimits(boxes)
+  const s = clamp(factor, min, max)
+  return boxes.map((b) => {
+    const c = centerOf(b)
+    const cx = anchor.x + s * (c.x - anchor.x)
+    const cy = anchor.y + s * (c.y - anchor.y)
+    const w = b.w * s
+    const h = b.h * s
+    return withinLimits({ x: cx - w / 2, y: cy - h / 2, w, h, rotation: b.rotation })
+  })
+}
+
+const CORNER_SIGNS: Record<CornerHandle, { sx: -1 | 1; sy: -1 | 1 }> = {
+  nw: { sx: -1, sy: -1 },
+  ne: { sx: 1, sy: -1 },
+  se: { sx: 1, sy: 1 },
+  sw: { sx: -1, sy: 1 }
+}
+
+/**
+ * Drag a corner of the group's outline: everything scales together, keeping the outline's
+ * proportions, with the opposite corner (or the centre, with `fromCenter`) held in place.
+ */
+export function resizeGroup(
+  boxes: readonly Box[],
+  handle: CornerHandle,
+  pageDelta: Point,
+  opts: { fromCenter?: boolean } = {}
+): Box[] {
+  const b = boundsOfBoxes(boxes)
+  if (b.w <= 0 || b.h <= 0) return boxes.map((x) => ({ ...x }))
+  const { sx, sy } = CORNER_SIGNS[handle]
+  const k = opts.fromCenter ? 2 : 1
+  const s = Math.max((b.w + sx * pageDelta.x * k) / b.w, (b.h + sy * pageDelta.y * k) / b.h)
+  const anchor: Point = opts.fromCenter
+    ? { x: b.x + b.w / 2, y: b.y + b.h / 2 }
+    : { x: sx === 1 ? b.x : b.x + b.w, y: sy === 1 ? b.y : b.y + b.h }
+  return scaleGroup(boxes, anchor, s)
+}
+
+// ───────────────────────── snapping, aligning, spacing ─────────────────────────
+
+export interface SnapResult {
+  /** Extra movement (page pixels) that makes the edges or centres line up. */
+  dx: number
+  dy: number
+  /** Where to draw the guide lines: x positions of vertical lines, y positions of horizontal ones. */
+  guidesX: number[]
+  guidesY: number[]
+}
+
+/** The three lines of a span: its start, middle and end. */
+const lines = (start: number, size: number): number[] => [start, start + size / 2, start + size]
+
+/** The closest pull, within `threshold`, from any of `mine` to any of `theirs`. */
+function bestPull(mine: readonly number[], theirs: readonly number[], threshold: number): number {
+  let best = 0
+  let bestDistance = threshold + 1
+  for (const m of mine) {
+    for (const t of theirs) {
+      const d = Math.abs(t - m)
+      if (d < bestDistance) {
+        bestDistance = d
+        best = t - m
+      }
+    }
+  }
+  return bestDistance <= threshold ? best : 0
+}
+
+/**
+ * While dragging, how far to nudge the moving group so that its left, middle or right (and top,
+ * middle or bottom) lines up with the page's edges and middle or with another object. `moving` is
+ * where the group would be without snapping; `targets` are the other objects' outlines.
+ */
+export function snapMove(
+  moving: Rect,
+  targets: readonly Rect[],
+  pageWidth: number,
+  threshold: number
+): SnapResult {
+  const xs = [0, pageWidth / 2, pageWidth, ...targets.flatMap((t) => lines(t.x, t.w))]
+  const ys = [0, ...targets.flatMap((t) => lines(t.y, t.h))]
+  const dx = bestPull(lines(moving.x, moving.w), xs, threshold)
+  const dy = bestPull(lines(moving.y, moving.h), ys, threshold)
+  const mx = lines(moving.x + dx, moving.w)
+  const my = lines(moving.y + dy, moving.h)
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.5
+  const guidesX = [...new Set(xs.filter((t) => mx.some((m) => near(m, t))))]
+  const guidesY = [...new Set(ys.filter((t) => my.some((m) => near(m, t))))]
+  return {
+    dx,
+    dy,
+    guidesX: dx === 0 && !guidesX.length ? [] : guidesX,
+    guidesY: dy === 0 && !guidesY.length ? [] : guidesY
+  }
+}
+
+export type AlignMode = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'
+export type DistributeAxis = 'horizontal' | 'vertical'
+
+const shifted = (b: Box, dx: number, dy: number): Box =>
+  withinLimits({ ...b, x: b.x + dx, y: b.y + dy })
+
+/** Line several boxes up by their outlines (as turned) against the outline around all of them. */
+export function alignBoxes(boxes: readonly Box[], mode: AlignMode): Box[] {
+  const ref = boundsOfBoxes(boxes)
+  return boxes.map((b) => {
+    const r = rotatedBounds(b)
+    switch (mode) {
+      case 'left':
+        return shifted(b, ref.x - r.x, 0)
+      case 'center':
+        return shifted(b, ref.x + ref.w / 2 - (r.x + r.w / 2), 0)
+      case 'right':
+        return shifted(b, ref.x + ref.w - (r.x + r.w), 0)
+      case 'top':
+        return shifted(b, 0, ref.y - r.y)
+      case 'middle':
+        return shifted(b, 0, ref.y + ref.h / 2 - (r.y + r.h / 2))
+      case 'bottom':
+        return shifted(b, 0, ref.y + ref.h - (r.y + r.h))
+    }
+  })
+}
+
+/**
+ * Space three or more boxes evenly: the two outermost stay where they are and the gaps between
+ * the outlines of neighbours become equal. Fewer than three are returned unchanged.
+ */
+export function distributeBoxes(boxes: readonly Box[], axis: DistributeAxis): Box[] {
+  if (boxes.length < 3) return boxes.map((b) => ({ ...b }))
+  const horizontal = axis === 'horizontal'
+  const items = boxes
+    .map((box, index) => ({ box, index, r: rotatedBounds(box) }))
+    .sort((a, b) => (horizontal ? a.r.x - b.r.x : a.r.y - b.r.y))
+  const size = (r: Rect) => (horizontal ? r.w : r.h)
+  const start = (r: Rect) => (horizontal ? r.x : r.y)
+  const first = items[0] as (typeof items)[number]
+  const last = items[items.length - 1] as (typeof items)[number]
+  const span = start(last.r) + size(last.r) - start(first.r)
+  const gap = (span - items.reduce((sum, it) => sum + size(it.r), 0)) / (items.length - 1)
+  const out: Box[] = new Array(boxes.length)
+  let cursor = start(first.r)
+  for (const it of items) {
+    const delta = cursor - start(it.r)
+    out[it.index] = horizontal ? shifted(it.box, delta, 0) : shifted(it.box, 0, delta)
+    cursor += size(it.r) + gap
+  }
+  return out
 }
 
 /**
