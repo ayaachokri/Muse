@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
+import type { NoteDoc } from '@shared/model/noteDoc'
 import type { SceneObject } from '@shared/model/objects'
 import {
   addObject,
@@ -19,10 +20,14 @@ import {
   setBoxes,
   setLayerSelected,
   setLocked,
+  setOpacitySelected,
+  setStyleSelected,
+  setTextOf,
   transformSelected,
   type NewObjectSpec,
   type SelectionOp,
   type StackMove,
+  type StylePatch,
   type ObjectsState
 } from './objectsState'
 import type { AlignMode, Box, DistributeAxis, Point } from './transform'
@@ -50,6 +55,11 @@ export interface ObjectsApi {
   /** Change where the selection sits in the stack. */
   reorder(how: StackMove): void
   align(mode: AlignMode): void
+  /** Replace the text of a sticky note or text box. */
+  setText(id: string, doc: NoteDoc): void
+  /** Change how the selection looks (null takes a setting away). */
+  setStyle(patch: StylePatch): void
+  setOpacity(opacity: number): void
   distribute(axis: DistributeAxis): void
   /** Replace the position, size and rotation of some objects in one step. */
   setBoxes(updates: ReadonlyMap<string, Box>): void
@@ -114,6 +124,18 @@ export function useObjects(initial: readonly SceneObject[], onEdited: () => void
       commit(both ? selectEverything(ref.current) : selectLayer(ref.current, 'above'), false),
     [commit]
   )
+  const setText = useCallback(
+    (id: string, doc: NoteDoc) => commit(setTextOf(ref.current, id, doc), true),
+    [commit]
+  )
+  const setStyle = useCallback(
+    (patch: StylePatch) => commit(setStyleSelected(ref.current, patch), true),
+    [commit]
+  )
+  const setOpacity = useCallback(
+    (v: number) => commit(setOpacitySelected(ref.current, v), true),
+    [commit]
+  )
   const lock = useCallback((v: boolean) => commit(setLocked(ref.current, v), true), [commit])
   const setLayer = useCallback(
     (layer: 'below' | 'above') => commit(setLayerSelected(ref.current, layer), true),
@@ -174,6 +196,9 @@ export function useObjects(initial: readonly SceneObject[], onEdited: () => void
     reorder,
     align,
     distribute,
+    setText,
+    setStyle,
+    setOpacity,
     setBoxes: setBoxesCb,
     transform,
     clearSelection: clear,

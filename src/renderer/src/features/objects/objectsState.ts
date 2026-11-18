@@ -1,5 +1,11 @@
 import { type NoteDoc } from '@shared/model/noteDoc'
-import type { SceneObject, ShapeName } from '@shared/model/objects'
+import {
+  OBJECT_LIMITS,
+  validateObject,
+  type ObjectStyle,
+  type SceneObject,
+  type ShapeName
+} from '@shared/model/objects'
 import {
   alignBoxes,
   boundsOfBoxes,
@@ -327,6 +333,94 @@ export function distributeSelected(s: ObjectsState, axis: DistributeAxis): Objec
   const out = distributeBoxes(chosen.map(toBox), axis)
   return setBoxes(s, new Map(chosen.map((o, i) => [o.id, out[i] as Box])))
 }
+
+// ───────────────────────── what a note says, and how objects look ─────────────────────────
+
+/** Replace the text of a sticky note or text box (after editing it). Locked ones are skipped. */
+export function setTextOf(s: ObjectsState, id: string, doc: NoteDoc): ObjectsState {
+  let changed = false
+  const objects = s.objects.map((o) => {
+    if (o.id !== id || o.locked || (o.kind !== 'sticky' && o.kind !== 'textbox')) return o
+    if (JSON.stringify(o.text) === JSON.stringify(doc)) return o
+    if (validateObject({ ...o, text: doc }) !== null) return o // never store what could not be saved
+    changed = true
+    return { ...o, text: doc }
+  })
+  return changed ? { ...s, objects } : s
+}
+
+/** A change to an object's look. `null` takes a setting away, so the aesthetic decides again. */
+export type StylePatch = { [K in keyof ObjectStyle]?: ObjectStyle[K] | null }
+
+/**
+ * Change the look of the selected objects that are not locked. Each setting is checked on its
+ * own against the same rules a saved page is held to, and one that would not be accepted is
+ * ignored, so a control can never put an object into a state that cannot be saved.
+ */
+export function setStyleSelected(s: ObjectsState, patch: StylePatch): ObjectsState {
+  let changed = false
+  const objects = s.objects.map((o) => {
+    if (!isSelected(s, o.id) || o.locked) return o
+    let style: ObjectStyle = { ...o.style }
+    for (const [key, value] of Object.entries(patch) as [keyof ObjectStyle, unknown][]) {
+      const next: Record<string, unknown> = { ...style }
+      if (value === null || value === undefined) delete next[key]
+      else next[key] = value
+      if (validateObject({ ...o, style: next }) === null) style = next as ObjectStyle
+    }
+    if (JSON.stringify(style) === JSON.stringify(o.style)) return o
+    changed = true
+    return { ...o, style }
+  })
+  return changed ? { ...s, objects } : s
+}
+
+/** Opacity of the selected, unlocked objects, 0 to 1. */
+export function setOpacitySelected(s: ObjectsState, opacity: number): ObjectsState {
+  if (!Number.isFinite(opacity)) return s
+  const value = Math.round(Math.min(1, Math.max(0, opacity)) * 100) / 100
+  let changed = false
+  const objects = s.objects.map((o) => {
+    if (!isSelected(s, o.id) || o.locked || o.opacity === value) return o
+    changed = true
+    return { ...o, opacity: value }
+  })
+  return changed ? { ...s, objects } : s
+}
+
+/** For each setting, what the objects all share, or `mixed` where they differ. */
+export type SharedStyle = { [K in keyof ObjectStyle]?: ObjectStyle[K] | 'mixed' }
+
+export function sharedStyle(objects: readonly SceneObject[]): SharedStyle & {
+  opacity: number | 'mixed'
+} {
+  const out: Record<string, unknown> = {}
+  const keys = new Set(objects.flatMap((o) => Object.keys(o.style)))
+  for (const key of keys) {
+    const values = objects.map((o) => (o.style as Record<string, unknown>)[key])
+    out[key] = values.every((v) => v === values[0]) ? values[0] : 'mixed'
+  }
+  const opacities = new Set(objects.map((o) => o.opacity))
+  return {
+    ...(out as SharedStyle),
+    opacity: opacities.size === 1 ? (objects[0]?.opacity ?? 1) : 'mixed'
+  }
+}
+
+/** Which kinds of setting apply to a selection: text controls only if something has text. */
+export function selectionTraits(objects: readonly SceneObject[]): {
+  hasText: boolean
+  hasFill: boolean
+  count: number
+} {
+  return {
+    count: objects.length,
+    hasText: objects.some((o) => o.kind === 'sticky' || o.kind === 'textbox'),
+    hasFill: objects.some((o) => o.kind !== 'sticker' && o.kind !== 'image')
+  }
+}
+
+export const STYLE_LIMITS = OBJECT_LIMITS
 
 export type SelectionOp =
   /** Grow (+) or shrink (−) width and height, in the object's own directions, by pixels. */

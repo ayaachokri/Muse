@@ -131,6 +131,35 @@ Code: `objectsState.ts` (lock, layer, stacking order, align, distribute), `trans
 - The dimmed writing in Arrange mode (50%) is deliberate and is not meant to be read for long; its contrast was not measured.
 - No undo yet (5h).
 
+## 5g — writing in notes, and the objects inspector (done)
+
+Code: `ObjectTextEditor.tsx`, `noteExtensions.ts`, `DocView.tsx`, `ObjectsPanel.tsx`, `palette.ts`, and `setTextOf` / `setStyleSelected` / `setOpacitySelected` / `sharedStyle` in `objectsState.ts`.
+
+- **Starting and finishing.** Double-click a sticky note or text box, or press Enter on a selected one. Esc finishes and leaves the note selected and focused, so Enter starts again. Clicking elsewhere also finishes. Locked notes and shapes cannot be edited. Double-click is recognised by MUSE itself (a second press on the same note within 450 ms that is let go without moving): the browser's own `dblclick` cannot be used because the layer captures the pointer. A second press that moves is still a drag.
+- **What a note can hold:** paragraphs, bold, italic, and bullet, numbered and check lists. It is a strict subset of the page's own editor schema (guarded by a test that feeds it headings, code, links and quotes and checks that none survive and everything stays valid). No headings, code or links, and no hidden empty line after a list, so the caret starts at the end of what was written.
+- **Always current.** Every change is stored at once, so there is nothing to flush: Ctrl+S while writing saves exactly what is on screen. A change to a note's text makes the page unsaved like any other edit.
+- **Keys and presses belong to the note while it is being written.** Backspace, arrows and `]` edit text; they do not delete, move or reorder the note. A press and drag inside selects text and never moves the note. The editor fills the whole note, so clicking blank space in it keeps writing.
+- **Reading.** `DocView` draws a note's bold, italic and lists. It renders through React, so a note's words can never become markup (tested with script and image tags).
+- **The inspector** is a third pane of the appearance dock (Aesthetic, Customize, **Objects**), opened by the Desk's **Look** key or the dock's tab. Controls: paper colour (eight MUSE paper colours or any colour), opacity, ink colour, font (the bundled fonts), size, alignment, border width, style and colour, corner radius, shadow. Each colour row has a hatched chip, **follow the aesthetic**, which removes the setting so the page's own character decides again, and the pane has "Back to the aesthetic's look" for everything at once. Several objects can be changed together; settings that differ show as mixed; text controls appear only when a note or text box is selected; locked objects are left alone and the pane says so.
+- **Every setting is checked on its own** against the same rules a saved page is held to, so a control cannot put an object in a state that cannot be saved.
+- **`object.sticky.shadow` stays read-only and belongs to the aesthetic.** It remains what "lifted" means on a sticky note, so each aesthetic keeps its own character; a person chooses none, soft, lifted or hard for an object. **Saved presets do not carry object looks:** presets describe a page's look, objects are the page's content.
+
+**Bugs found and fixed on the way:**
+
+- Double-click never fired, because pointer capture sent `dblclick` to the layer.
+- My first fix started editing on the _second press_, which broke click-then-drag on the same note (caught by the earlier 5f snapping checks); it now acts on the second release without movement, with a permanent regression check.
+- The editor's CSS used `.ProseMirror` inside a CSS module, which renamed it, so the editor did not fill the note and clicking blank space ended editing.
+- The editor inserted a hidden trailing paragraph after a list.
+
+**Not in 5g, on purpose:** picture fit and frame controls and stickers (5h); undo and redo for objects (5h).
+
+**Known limits:**
+
+- A note has its own undo while it is being written (Ctrl+Z), which ends when writing ends. Undo for moves, deletions and style changes comes in 5h.
+- Check boxes in a note can only be ticked while editing it.
+- Text longer than the note is cut off at its edge; resize the note.
+- The font choice was verified with a simulated change event, because a native drop-down cannot be driven with synthetic mouse events; the "any colour" input was not exercised.
+
 ## Planned limits and open points
 
 - **Multi-select (proposal, to confirm in 5e):** move, rotate about the group's centre, and uniform scale. No non-uniform group scaling when members have different rotations, because it would shear them.
@@ -148,6 +177,6 @@ Code: `objectsState.ts` (lock, layer, stacking order, align, distribute), `trans
 | 5d   | Object layer in the editor, zoom control, selecting and moving (done)                                                   |
 | 5e   | Resize, rotate, multi-select, marquee (done)                                                                            |
 | 5f   | Layering (above/below text), Arrange mode, lock, align, snapping, keyboard equivalents (done)                           |
-| 5g   | Sticky and text-box editing, object inspector in the appearance dock, `object.sticky.shadow` decision                   |
+| 5g   | Sticky and text-box editing, object inspector in the appearance dock, `object.sticky.shadow` decision (done)            |
 | 5h   | Image and sticker insertion, starter sticker set, object undo/redo                                                      |
 | 5i   | Persistence checks, 200-object performance, accessibility, smoke checks, Phase 5 report                                 |

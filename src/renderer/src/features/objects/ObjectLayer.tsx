@@ -9,6 +9,7 @@ import {
   type ReactElement
 } from 'react'
 import { flushSync } from 'react-dom'
+import type { NoteDoc } from '@shared/model/noteDoc'
 import type { ObjectLayerName, SceneObject } from '@shared/model/objects'
 import { ObjectView } from './ObjectView'
 import { keepsProportions, toBox, type SelectionOp, type StackMove } from './objectsState'
@@ -58,6 +59,8 @@ interface MoveSession {
   /** Pressing an already-selected object in a group, without dragging, narrows to that object. */
   collapseOnClick: boolean
   moved: boolean
+  /** This press is the second of a double click, if it ends without moving. */
+  secondPress: boolean
   delta: Point
   /** Where the moving objects' outline began, and the outlines they can snap to. */
   snapStart: Rect | null
@@ -108,6 +111,11 @@ interface Props {
   onExitArrange(): void
   onLock(): void
   onReorder(how: StackMove): void
+  /** The note whose text is being edited in place, if any. */
+  editingId: string | null
+  onEdit(id: string): void
+  onText(id: string, doc: NoteDoc): void
+  onStopEditing(id: string, reason: 'escape' | 'blur'): void
   onRemove(): void
   onDuplicate(): void
   onClearSelection(): void
@@ -130,6 +138,10 @@ function applyRect(el: HTMLElement, r: Rect, pad: number): void {
   el.style.width = `${r.w + pad * 2}px`
   el.style.height = `${r.h + pad * 2}px`
 }
+
+/** A sticky note or text box that is not locked: the objects that have text to edit. */
+const isEditable = (el: HTMLElement): boolean =>
+  (el.dataset['kind'] === 'sticky' || el.dataset['kind'] === 'textbox') && !el.dataset['locked']
 
 const round1 = (n: number): number => Math.round(n * 10) / 10
 
@@ -157,6 +169,10 @@ export function ObjectLayer({
   onExitArrange,
   onLock,
   onReorder,
+  editingId,
+  onEdit,
+  onText,
+  onStopEditing,
   onRemove,
   onDuplicate,
   onClearSelection,
@@ -167,6 +183,8 @@ export function ObjectLayer({
   const liveRef = useRef<HTMLSpanElement>(null)
   const session = useRef<Session | null>(null)
   const focusFromPointer = useRef(false)
+  /** The last press that was a plain click on an object, to recognise a double press. */
+  const lastClick = useRef<{ id: string; time: number; x: number; y: number } | null>(null)
   const helpId = useId()
 
   const mine = useMemo(() => objects.filter((o) => o.layer === layer), [objects, layer])
@@ -279,6 +297,8 @@ export function ObjectLayer({
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>): void => {
     if (!interactive || e.button !== 0) return
+    // Inside a note being edited, the press belongs to its text: caret and selection, not a drag.
+    if (e.target instanceof Element && e.target.closest('[data-editing]')) return
     const handleEl =
       e.target instanceof Element ? e.target.closest<HTMLElement>('[data-handle]') : null
     if (handleEl) {
@@ -292,6 +312,19 @@ export function ObjectLayer({
     // Pressing an object must not start a text selection or move the caret in the page.
     e.preventDefault()
     const additive = e.shiftKey || e.ctrlKey || e.metaKey
+    // A second press on the same note, soon after and in the same place, is the start of a double
+    // click. It only counts if the pointer is let go without having moved: a second press that
+    // moves is still a drag. (The browser's own dblclick cannot be used: the layer captures the
+    // pointer, which sends it to the layer instead of the note.)
+    const prev = lastClick.current
+    const secondPress =
+      !!prev &&
+      !additive &&
+      interactive &&
+      isEditable(el) &&
+      prev.id === id &&
+      performance.now() - prev.time < 450 &&
+      Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 6
     const inGroup = selectedSet.has(id)
     if (additive) onSelect(id, 'toggle')
     else if (!inGroup) onSelect(id, 'replace')
@@ -313,6 +346,7 @@ export function ObjectLayer({
       pressedId: id,
       collapseOnClick: inGroup && selected.length > 1,
       moved: false,
+      secondPress,
       delta: { x: 0, y: 0 },
       snapStart:
         snap && free.length > 0
@@ -428,6 +462,15 @@ export function ObjectLayer({
           pad
         )
       }
+      if (!s.moved && commit && s.secondPress) {
+        lastClick.current = null
+        onEdit(s.pressedId)
+        return
+      }
+      lastClick.current =
+        !s.moved && commit
+          ? { id: s.pressedId, time: performance.now(), x: s.startX, y: s.startY }
+          : null
       if (!s.moved && commit && s.collapseOnClick) onSelect(s.pressedId, 'replace')
       return
     }
@@ -451,6 +494,20 @@ export function ObjectLayer({
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
     const el = objectEl(e.target)
     if (!el) return
+    if (e.target instanceof Element && e.target.closest('[data-editing]')) return // the note's own editor
+    if (
+      e.key === 'Enter' &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      !e.shiftKey &&
+      interactive &&
+      isEditable(el)
+    ) {
+      e.preventDefault()
+      onEdit(el.dataset['objectId'] ?? '')
+      return
+    }
     if (e.key === 'Escape') {
       e.preventDefault()
       if (session.current) {
@@ -555,11 +612,11 @@ export function ObjectLayer({
       onDragStart={(e) => e.preventDefault()}
     >
       <span id={helpId} className={styles.help}>
-        Arrow keys move the selected object by 1 pixel, with Shift by 10. Control and arrow keys
-        resize it. The comma and full stop keys turn it, with Shift by 15 degrees. Control and A
-        select every object. Control and L locks or unlocks. The square bracket keys move it forward
-        or backward in the stack, with Shift to the front or back. Control and D duplicates. Delete
-        removes. Escape returns to the text.
+        Enter or a double click edits a note's text. Arrow keys move the selected object by 1 pixel,
+        with Shift by 10. Control and arrow keys resize it. The comma and full stop keys turn it,
+        with Shift by 15 degrees. Control and A select every object. Control and L locks or unlocks.
+        The square bracket keys move it forward or backward in the stack, with Shift to the front or
+        back. Control and D duplicates. Delete removes. Escape returns to the text.
       </span>
       <span ref={liveRef} className={styles.help} role="status" aria-live="polite" />
       {mine.map((o) => (
@@ -569,6 +626,9 @@ export function ObjectLayer({
           selected={selectedSet.has(o.id)}
           interactive={interactive}
           handles={o.id === handlesFor}
+          editing={o.id === editingId}
+          onText={onText}
+          onDone={onStopEditing}
         />
       ))}
       {groupRect && (

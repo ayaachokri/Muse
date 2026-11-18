@@ -2414,6 +2414,466 @@ try {
     await wait(300)
   }
 
+  // Writing in notes and the objects inspector (Phase 5 · 5g): real mouse, keyboard and text input.
+  {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    await page.send('Emulation.setDeviceMetricsOverride', {
+      width: 1280,
+      height: 1100,
+      deviceScaleFactor: 1,
+      mobile: false
+    })
+    await wait(400)
+    const mouse = (type, x, y, extra = {}) =>
+      page.send('Input.dispatchMouseEvent', {
+        type,
+        x,
+        y,
+        button: 'left',
+        buttons: type === 'mouseReleased' ? 0 : 1,
+        clickCount: 1,
+        ...extra
+      })
+    const codes = {
+      ArrowLeft: 37,
+      ArrowUp: 38,
+      ArrowRight: 39,
+      ArrowDown: 40,
+      Delete: 46,
+      Escape: 27,
+      Enter: 13,
+      Backspace: 8
+    }
+    const app = {
+      ev: (expression) => page.evaluate(expression),
+      send: (method, params) => page.send(method, params),
+      mouse,
+      rect: (selector) =>
+        page.evaluate(
+          `(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, cx: r.x + r.width / 2, cy: r.y + r.height / 2 } })()`
+        ),
+      drag: async (x0, y0, x1, y1, steps = 8, extra = {}) => {
+        await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0, y: y0 })
+        await mouse('mousePressed', x0, y0, extra)
+        for (let i = 1; i <= steps; i++)
+          await mouse(
+            'mouseMoved',
+            x0 + ((x1 - x0) * i) / steps,
+            y0 + ((y1 - y0) * i) / steps,
+            extra
+          )
+        await mouse('mouseReleased', x1, y1, extra)
+        await wait(120)
+      },
+      click: async (x, y, extra = {}) => {
+        await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+        await mouse('mousePressed', x, y, extra)
+        await mouse('mouseReleased', x, y, extra)
+        await wait(80)
+      },
+      key: async (key, extra = {}) => {
+        for (const type of ['keyDown', 'keyUp'])
+          await page.send('Input.dispatchKeyEvent', {
+            type,
+            key,
+            code: key,
+            windowsVirtualKeyCode:
+              codes[key] ?? (key.length === 1 ? key.toUpperCase().charCodeAt(0) : 0),
+            ...extra
+          })
+        await wait(70)
+      }
+    }
+    const near = (a, b, e = 0.6) => Math.abs(a - b) <= e
+    const para = (t) => ({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: t }] }]
+    })
+    const base = (o) => ({
+      id: randomUUID(),
+      layer: 'above',
+      rotation: 0,
+      locked: false,
+      opacity: 1,
+      style: {},
+      ...o
+    })
+    const S = base({ kind: 'sticky', x: 80, y: 60, w: 230, h: 190, text: para('Hello') })
+    const T = base({ kind: 'textbox', x: 380, y: 60, w: 260, h: 90, text: para('Plain text') })
+    const H = base({ kind: 'shape', shape: 'star', x: 80, y: 330, w: 120, h: 120 })
+    const L = base({
+      kind: 'sticky',
+      x: 420,
+      y: 330,
+      w: 170,
+      h: 130,
+      locked: true,
+      text: para('Locked')
+    })
+    const toTop = () =>
+      app.ev(
+        `(() => { let e = document.querySelector('[data-role=sheet]'); while (e) { if (e.scrollTop) e.scrollTop = 0; e = e.parentElement } window.scrollTo(0, 0) })()`
+      )
+    const objEl = (id) => `[data-object-id="${id}"]`
+    const dbl = async (x, y) => {
+      await app.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+      for (const n of [1, 2]) {
+        await app.mouse('mousePressed', x, y, { clickCount: n })
+        await app.mouse('mouseReleased', x, y, { clickCount: n })
+      }
+      await wait(250)
+    }
+    const type = async (text) => {
+      for (const ch of text) await app.send('Input.insertText', { text: ch })
+      await wait(120)
+    }
+    const mainText = () =>
+      app.ev(
+        `[...document.querySelectorAll('.ProseMirror')].find(e => !e.closest('[data-object-id]')).textContent`
+      )
+    const isEditing = (id) =>
+      app.ev(`!!document.querySelector('${objEl(id)}[data-editing] .ProseMirror')`)
+    const noteText = (id) =>
+      app.ev(
+        `document.querySelector('${objEl(id)} [class*="sticky"], ${objEl(id)} [class*="textbox"]')?.innerText ?? ''`
+      )
+    const count = () => app.ev(`document.querySelectorAll('[data-object-id]').length`)
+    const pos = (id) =>
+      app.ev(
+        `(() => { const e = document.querySelector('${objEl(id)}'); return { x: parseFloat(e.style.left), y: parseFloat(e.style.top) } })()`
+      )
+    const stored = async (id) =>
+      (await app.ev(`window.muse.notes.get({ id: '${noteId}' })`)).data.objects.find(
+        (o) => o.id === id
+      )
+    const saveNow = async () => {
+      await app.key('s', { modifiers: 2 })
+      await wait(800)
+    }
+    const tabBtn = (name) =>
+      app.ev(
+        `[...document.querySelectorAll('section[aria-label^="Desk"] [role="tab"]')].find(t => t.textContent.trim() === '${name}').click()`
+      )
+    let noteId
+    const made = await app.ev(`window.muse.notes.create({ title: 'Writing' })`)
+    noteId = made.data.id
+    const body = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'The page text must never change while a note is being written.' }
+          ]
+        }
+      ]
+    }
+    await app.ev(
+      `window.muse.notes.save(${JSON.stringify({ id: noteId, expectedRevision: made.data.revision, title: 'Writing', content: body, objects: [S, T, H, L] })})`
+    )
+    await app.ev(`location.hash = '#/notebooks/${noteId}'`)
+    await wait(1500)
+    await toTop()
+    await wait(250)
+    const pageText0 = await mainText()
+
+    // ── starting to edit ──
+    let r = await app.rect(objEl(S.id))
+    await dbl(r.cx, r.cy)
+    check('double-clicking a sticky note starts editing it', (await isEditing(S.id)) === true)
+    check(
+      'the caret is in the note and the keyboard is there',
+      (await app.ev(`!!document.activeElement?.closest('${objEl(S.id)} .ProseMirror')`)) === true
+    )
+    check(
+      'the desk bar tells you how to finish',
+      /Esc to finish/.test(
+        await app.ev(`document.querySelector('section[aria-label^="Desk"]').innerText`)
+      )
+    )
+    await type(' world')
+    check(
+      'typing goes into the note',
+      /Hello world/.test(await noteText(S.id)),
+      await noteText(S.id)
+    )
+    check('and the page text is untouched', (await mainText()) === pageText0)
+    check(
+      'writing in a note makes the page unsaved',
+      /unsaved changes/i.test(await app.ev(`document.body.innerText`))
+    )
+
+    // keys inside the note belong to the note
+    const n0 = await count(),
+      p0 = await pos(S.id)
+    await app.key('Backspace')
+    await app.key('Backspace')
+    await app.key('ArrowLeft')
+    await app.key('ArrowUp')
+    await type(']')
+    check(
+      'Backspace and the arrow keys edit the text, they do not delete or move the note',
+      (await count()) === n0 && (await pos(S.id)).x === p0.x && (await pos(S.id)).y === p0.y
+    )
+    check(
+      'a bracket key types a bracket instead of reordering',
+      /\]/.test(await noteText(S.id)),
+      await noteText(S.id)
+    )
+
+    // pressing inside the note selects text; it must not drag the note
+    r = await app.rect(objEl(S.id))
+    await app.drag(r.x + 30, r.y + 40, r.x + 160, r.y + 44, 8)
+    check(
+      'dragging inside a note being edited selects text and does not move the note',
+      (await pos(S.id)).x === p0.x &&
+        (await pos(S.id)).y === p0.y &&
+        (await isEditing(S.id)) === true
+    )
+
+    // ── bold, lists ──
+    await app.ev(`document.querySelector('${objEl(S.id)} .ProseMirror').focus()`)
+    await app.key('a', { modifiers: 2 })
+    await app.key('Delete')
+    await app.key('b', { modifiers: 2 })
+    await type('Shop')
+    await app.key('b', { modifiers: 2 })
+    await app.key('Enter')
+    await type('- eggs')
+    await app.key('Enter')
+    await type('milk')
+    const html = await app.ev(`document.querySelector('${objEl(S.id)} .ProseMirror').innerHTML`)
+    check('Ctrl+B makes bold text', /<strong>Shop<\/strong>/.test(html), html.slice(0, 160))
+    check('"- " starts a bullet list', /<ul>/.test(html) && /eggs/.test(html) && /milk/.test(html))
+    check(
+      'Enter in a note makes a new line, it does not end editing',
+      (await isEditing(S.id)) === true
+    )
+
+    // ── finishing ──
+    await app.key('Escape')
+    check('Esc finishes editing', (await isEditing(S.id)) === false)
+    check(
+      'after Esc the note is still selected and has the keyboard',
+      (await app.ev(`document.activeElement?.dataset?.objectId`)) === S.id &&
+        (await app.ev(`!!document.querySelector('${objEl(S.id)}[data-selected]')`)) === true
+    )
+    const shown = await app.ev(`document.querySelector('${objEl(S.id)}').innerHTML`)
+    check(
+      'the finished note shows its bold text and its list',
+      /<strong>Shop<\/strong>/.test(shown) && /<ul>/.test(shown)
+    )
+    await app.key('Enter')
+    check('Enter on a selected note starts editing again', (await isEditing(S.id)) === true)
+    await type(' more')
+    check(
+      'and writing continues at the end',
+      /milk more/.test(await noteText(S.id)),
+      await noteText(S.id)
+    )
+    await saveNow()
+    const st = await stored(S.id)
+    check(
+      'Ctrl+S while editing saves what has been written',
+      JSON.stringify(st.text).includes('more') &&
+        JSON.stringify(st.text).includes('"bold"') &&
+        JSON.stringify(st.text).includes('bulletList'),
+      JSON.stringify(st.text).slice(0, 200)
+    )
+
+    // click away commits
+    await app.click(1000, 700)
+    check('clicking elsewhere finishes editing', (await isEditing(S.id)) === false)
+
+    // ── what cannot be edited ──
+    r = await app.rect(objEl(L.id))
+    await dbl(r.cx, r.cy)
+    check('a locked note cannot be edited', (await isEditing(L.id)) === false)
+    r = await app.rect(objEl(H.id))
+    await dbl(r.cx, r.cy)
+    r = await app.rect(objEl(S.id))
+    await app.click(r.cx, r.cy)
+    const beforeDrag = await pos(S.id)
+    await app.drag(r.cx, r.cy, r.cx + 60, r.cy, 8, { modifiers: 1 })
+    check(
+      'a click followed at once by a drag moves the note and does not start editing it',
+      near((await pos(S.id)).x - beforeDrag.x, 60) && (await isEditing(S.id)) === false
+    )
+    check(
+      'a shape has no text to edit',
+      (await app.ev(`!!document.querySelector('[data-editing]')`)) === false
+    )
+    r = await app.rect(objEl(T.id))
+    await app.click(r.cx, r.cy)
+    await app.key('Enter')
+    check('a text box edits with Enter too', (await isEditing(T.id)) === true)
+    await app.key('Escape')
+
+    // ── under zoom ──
+    await app.ev(
+      `[...document.querySelectorAll('section[aria-label^="Desk"] button')].find(b => b.getAttribute('aria-label') === 'Zoom out').click()`
+    )
+    await app.ev(
+      `[...document.querySelectorAll('section[aria-label^="Desk"] button')].find(b => b.getAttribute('aria-label') === 'Zoom out').click()`
+    )
+    await wait(300)
+    r = await app.rect(objEl(T.id))
+    await dbl(r.cx, r.cy)
+    await type(' ZOOMED')
+    check('writing in a note works at 50% zoom', /ZOOMED/.test(await noteText(T.id)))
+    await app.key('Escape')
+    await app.ev(
+      `[...document.querySelectorAll('section[aria-label^="Desk"] button')].find(b => (b.getAttribute('aria-label')||'').startsWith('Zoom 50')).click()`
+    )
+    await wait(250)
+
+    // ── persistence ──
+    await saveNow()
+    await app.ev(`location.hash = '#/notebooks'`)
+    await wait(800)
+    await app.ev(`location.hash = '#/notebooks/${noteId}'`)
+    await wait(1400)
+    await toTop()
+    const again = await app.ev(`document.querySelector('${objEl(S.id)}').innerHTML`)
+    check(
+      'the written note, with its bold and list, is the same after leaving and coming back',
+      /<strong>Shop<\/strong>/.test(again) &&
+        /<ul>/.test(again) &&
+        /milk more/.test(await noteText(S.id))
+    )
+    check('the text box kept what was written at 50%', /ZOOMED/.test(await noteText(T.id)))
+    check('the page text is still exactly as it was', (await mainText()) === pageText0)
+
+    // ── the inspector ──
+    r = await app.rect(objEl(S.id))
+    await app.click(r.cx, r.cy + 60)
+    await tabBtn('Handle')
+    await wait(150)
+    await app.ev(
+      `[...document.querySelectorAll('section[aria-label^="Desk"] button')].find(b => b.textContent.trim() === 'Look').click()`
+    )
+    await wait(350)
+    const panel = `section[aria-label^="How the selected"]`
+    check(
+      'Look opens the dock at its Objects pane',
+      (await app.ev(`!!document.querySelector('${panel}')`)) === true &&
+        /Changing one object/.test(await app.ev(`document.querySelector('${panel}').innerText`))
+    )
+    const chip = (label) =>
+      app.ev(
+        `(() => { const b = document.querySelector('${panel} [aria-label="${label}"]'); if (!b) return 'missing'; b.click(); return 'ok' })()`
+      )
+    await chip('Paper: Mint')
+    await wait(150)
+    const dom1 = await app.ev(
+      `getComputedStyle(document.querySelector('${objEl(S.id)} [class*="sticky"]')).backgroundColor`
+    )
+    check(
+      'a paper chip repaints the note at once',
+      /184, 236, 208|rgb\(184/.test(dom1) || dom1.includes('184'),
+      dom1
+    )
+    await app.ev(
+      `[...document.querySelectorAll('${panel} button')].find(b => b.textContent.trim() === 'Hard').click()`
+    )
+    await wait(100)
+    await app.ev(
+      `[...document.querySelectorAll('${panel} button')].find(b => b.getAttribute('aria-label') === 'Larger text').click()`
+    )
+    await app.ev(
+      `[...document.querySelectorAll('${panel} button')].find(b => b.textContent.trim() === 'Dashed').click()`
+    )
+    await app.ev(
+      `[...document.querySelectorAll('${panel} button')].find(b => b.getAttribute('aria-label') === 'Align centre').click()`
+    )
+    await app.ev(
+      `document.querySelector('${panel} input[type=range][aria-label="Border"]').focus()`
+    )
+    for (let i = 0; i < 3; i++) await app.key('ArrowRight')
+    await app.ev(
+      `document.querySelector('${panel} input[type=range][aria-label="Opacity"]').focus()`
+    )
+    for (let i = 0; i < 2; i++) await app.key('ArrowLeft')
+    await app.ev(
+      `(() => { const s = document.querySelector('${panel} select[aria-label="Font"]'); s.value = s.options[2].value; s.dispatchEvent(new Event('change', { bubbles: true })) })()`
+    )
+    await wait(150)
+    await saveNow()
+    const st2 = await stored(S.id)
+    check(
+      'paper, shadow, size, border, alignment, font and opacity are all stored',
+      st2.style.fill === '#b8ecd0' &&
+        st2.style.shadow === 'hard' &&
+        st2.style.fontSize === 18 &&
+        st2.style.strokeStyle === 'dashed' &&
+        st2.style.textAlign === 'center' &&
+        st2.style.strokeWidth === 3 &&
+        typeof st2.style.font === 'string' &&
+        near(st2.opacity, 0.9, 0.001),
+      JSON.stringify([st2.style, st2.opacity])
+    )
+    await chip('Paper: follow the aesthetic')
+    await wait(120)
+    await saveNow()
+    check(
+      '"follow the aesthetic" takes the colour away again',
+      (await stored(S.id)).style.fill === undefined
+    )
+    // several at once
+    r = await app.rect(objEl(H.id))
+    await app.click(r.cx, r.cy, { modifiers: 2 })
+    check(
+      'with a note and a shape selected the panel says two',
+      /Changing 2 objects/.test(await app.ev(`document.querySelector('${panel}').innerText`))
+    )
+    check(
+      'text controls stay because one of them is a note',
+      (await app.ev(`!!document.querySelector('${panel} select[aria-label="Font"]')`)) === true
+    )
+    await chip('Paper: Rose')
+    await wait(100)
+    await saveNow()
+    check(
+      'one chip paints both',
+      (await stored(S.id)).style.fill === '#ffc2d1' && (await stored(H.id)).style.fill === '#ffc2d1'
+    )
+    r = await app.rect(objEl(H.id))
+    await app.click(r.cx, r.cy)
+    check(
+      'with only a shape selected the text controls go away',
+      (await app.ev(`!!document.querySelector('${panel} select[aria-label="Font"]')`)) === false
+    )
+    r = await app.rect(objEl(L.id))
+    await app.click(r.cx, r.cy)
+    check(
+      'a locked selection says so and offers nothing to change',
+      /locked/i.test(await app.ev(`document.querySelector('${panel}').innerText`)) &&
+        (await app.ev(`!!document.querySelector('${panel} [aria-label^="Paper"]')`)) === false
+    )
+    r = await app.rect(objEl(S.id))
+    await app.click(r.cx, r.cy)
+    await app.ev(
+      `[...document.querySelectorAll('${panel} button')].find(b => b.textContent.includes('Back to the aesthetic')).click()`
+    )
+    await wait(150)
+    await saveNow()
+    const st3 = await stored(S.id)
+    check(
+      '"Back to the aesthetic’s look" clears every setting and the opacity',
+      Object.keys(st3.style).length === 0 && st3.opacity === 1,
+      JSON.stringify([st3.style, st3.opacity])
+    )
+    check(
+      'the dock has three tabs',
+      (await app.ev(`document.querySelectorAll('${panel} [aria-pressed]').length`)) >= 3
+    )
+    await app.ev(`document.querySelector('${panel} button').focus()`)
+    await app.key('Escape')
+    check('Esc closes the dock', (await app.ev(`!!document.querySelector('${panel}')`)) === false)
+    await page.send('Emulation.clearDeviceMetricsOverride')
+    await wait(300)
+  }
+
   const popup = await page.evaluate(
     '(() => { const w = window.open("https://example.com"); return w === null })()'
   )

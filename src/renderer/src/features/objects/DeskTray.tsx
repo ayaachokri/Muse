@@ -84,6 +84,13 @@ const GLYPHS: Record<string, ReactElement> = {
       <path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />
     </Svg>
   ),
+  look: (
+    <Svg>
+      <path d="M5 19c0-2 1.2-3 3-3 1.4 0 2 .8 2 2 0 1.2-1 2-2.6 2H5z" />
+      <path d="M9.5 15.5L19 5.5l-1-1-9.8 9.6" />
+      <path d="M17 4.5l2.5 2.5" />
+    </Svg>
+  ),
   lock: (
     <Svg>
       <rect x="5" y="11" width="14" height="9" rx="1.5" />
@@ -234,6 +241,10 @@ interface Props {
   snap: boolean
   onSnap(): void
   selection: TraySelection
+  /** A note's text is being edited in place. */
+  editing: boolean
+  /** Open the dock's Objects pane. */
+  onLook(): void
   onDuplicate(): void
   onRemove(): void
   onLock(): void
@@ -276,6 +287,8 @@ export function DeskTray({
   snap,
   onSnap,
   selection,
+  editing,
+  onLook,
   onDuplicate,
   onRemove,
   onLock,
@@ -322,7 +335,11 @@ export function DeskTray({
           {count === 0 ? 'Nothing yet' : `${count} on the page`}
         </span>
         <span className={styles.tip}>
-          {arrange ? 'Esc lets go, Esc again leaves' : 'Alt-drag the page to pick several'}
+          {editing
+            ? 'Ctrl+B · Ctrl+I · Esc to finish'
+            : arrange
+              ? 'Esc lets go, Esc again leaves'
+              : 'Double-click a note to write in it'}
         </span>
 
         <button
@@ -515,6 +532,22 @@ export function DeskTray({
                     title="Put the selection in front of the text"
                   >
                     <span>In front</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className={styles.group} role="group" aria-label="Appearance of the selection">
+                <span className={styles.cap}>Look</span>
+                <div className={styles.keys}>
+                  <button
+                    type="button"
+                    className={`${styles.key} ${styles.wide}`}
+                    onClick={onLook}
+                    disabled={none}
+                    title="Paper, ink, type, edge and shadow for the selection"
+                  >
+                    {GLYPHS['look']}
+                    <span>Look</span>
                   </button>
                 </div>
               </div>

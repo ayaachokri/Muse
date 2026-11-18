@@ -26,6 +26,7 @@ import { usePresets } from '../presets/PresetsProvider'
 import { useAppearance } from './useAppearance'
 import { DeskTray } from '../objects/DeskTray'
 import { ObjectLayer } from '../objects/ObjectLayer'
+import { ObjectsPanel } from '../objects/ObjectsPanel'
 import type { NewObjectSpec } from '../objects/objectsState'
 import { pageHeightFor } from '../objects/transform'
 import { useMarquee } from '../objects/useMarquee'
@@ -81,6 +82,20 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
   const [arrange, setArrange] = useState(false)
   const [snap, setSnap] = useState(true)
   const sheetRef = useRef<HTMLElement>(null)
+  // The sticky note or text box whose words are being written in place, if any.
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const startEditing = useCallback((id: string) => setEditingId(id), [])
+  const stopEditing = useCallback((id: string, reason: 'escape' | 'blur') => {
+    setEditingId((current) => (current === id ? null : current))
+    // After Esc the keyboard stays with the note, so Enter can start writing again.
+    if (reason === 'escape') {
+      requestAnimationFrame(() =>
+        sheetRef.current
+          ?.querySelector<HTMLElement>(`[data-object-id="${id}"]`)
+          ?.focus({ preventScroll: true })
+      )
+    }
+  }, [])
   const marquee = useMarquee({
     zoom,
     always: arrange,
@@ -368,6 +383,8 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
   }, [arrange, exitArrange])
 
   const chosen = objects.objects.filter((o) => objects.selected.includes(o.id))
+  // Only a note that is still there and not locked can be in the middle of being written.
+  const editing = objects.objects.some((o) => o.id === editingId && !o.locked) ? editingId : null
   const layersChosen = new Set(chosen.map((o) => o.layer))
   const traySelection = {
     count: chosen.length,
@@ -428,6 +445,10 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
       onExitArrange={exitArrange}
       onLock={toggleLock}
       onReorder={objects.reorder}
+      editingId={editing}
+      onEdit={startEditing}
+      onText={objects.setText}
+      onStopEditing={stopEditing}
       onRemove={objects.remove}
       onDuplicate={objects.duplicate}
       onClearSelection={objects.clearSelection}
@@ -505,6 +526,8 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
           onToggle={() => setDeskOpen((v) => !v)}
           count={objects.objects.length}
           selection={traySelection}
+          editing={editing !== null}
+          onLook={() => appearance.open('objects')}
           arrange={arrange}
           onArrange={() => (arrange ? exitArrange() : enterArrange())}
           snap={snap}
@@ -630,7 +653,15 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
       </div>
 
       {appearance.tray &&
-        (appearance.tray.mode === 'customize' ? (
+        (appearance.tray.mode === 'objects' ? (
+          <ObjectsPanel
+            selected={chosen}
+            onStyle={objects.setStyle}
+            onOpacity={objects.setOpacity}
+            onMode={appearance.setMode}
+            onClose={closePicker(appearance.cancel)}
+          />
+        ) : appearance.tray.mode === 'customize' ? (
           <CustomizePanel
             style={appearance.style}
             width={width}

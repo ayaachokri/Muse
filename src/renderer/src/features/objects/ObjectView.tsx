@@ -1,6 +1,9 @@
 import { memo, useState, type CSSProperties, type ReactElement } from 'react'
+import type { NoteDoc } from '@shared/model/noteDoc'
 import type { SceneObject, ObjectStyle } from '@shared/model/objects'
 import { docToLines } from './docText'
+import { DocView } from './DocView'
+import { ObjectTextEditor } from './ObjectTextEditor'
 import { handleCursor, type HandleId } from './transform'
 import styles from './ObjectView.module.css'
 
@@ -58,16 +61,29 @@ const SHAPE_PATHS: Partial<Record<string, ReactElement>> = {
   blob: <path d="M50 4 C74 2 96 22 94 48 C92 74 76 96 48 94 C22 92 4 74 6 46 C8 22 28 6 50 4 Z" />
 }
 
-function Face({ o }: { o: SceneObject }): ReactElement {
+interface FaceProps {
+  o: SceneObject
+  editing: boolean
+  onText?: (id: string, doc: NoteDoc) => void
+  onDone?: (id: string, reason: 'escape' | 'blur') => void
+}
+
+function Face({ o, editing, onText, onDone }: FaceProps): ReactElement {
   const [broken, setBroken] = useState(false)
   switch (o.kind) {
     case 'sticky':
     case 'textbox':
       return (
         <div className={o.kind === 'sticky' ? styles.sticky : styles.textbox}>
-          {docToLines(o.text).map((line, i) => (
-            <p key={i}>{line}</p>
-          ))}
+          {editing ? (
+            <ObjectTextEditor
+              doc={o.text}
+              onChange={(doc) => onText?.(o.id, doc)}
+              onDone={(reason) => onDone?.(o.id, reason)}
+            />
+          ) : (
+            <DocView doc={o.text} />
+          )}
         </div>
       )
     case 'shape':
@@ -116,6 +132,10 @@ interface Props {
   interactive: boolean
   /** Show the resize and rotate handles: this is the one selected, unlocked object. */
   handles: boolean
+  /** This note's text is being edited in place. */
+  editing: boolean
+  onText?: (id: string, doc: NoteDoc) => void
+  onDone?: (id: string, reason: 'escape' | 'blur') => void
 }
 
 /**
@@ -126,7 +146,10 @@ export const ObjectView = memo(function ObjectView({
   object: o,
   selected,
   interactive,
-  handles
+  handles,
+  editing,
+  onText,
+  onDone
 }: Props): ReactElement {
   const label = objectLabel(o) + (selected ? ', selected' : '') + (o.locked ? ', locked' : '')
   return (
@@ -137,6 +160,7 @@ export const ObjectView = memo(function ObjectView({
       data-shape={o.kind === 'shape' ? o.shape : undefined}
       data-selected={selected || undefined}
       data-locked={o.locked || undefined}
+      data-editing={editing || undefined}
       data-shadow={o.style.shadow ?? DEFAULT_SHADOW[o.kind]}
       data-stroke-style={o.style.strokeStyle}
       role="group"
@@ -154,7 +178,7 @@ export const ObjectView = memo(function ObjectView({
       }}
     >
       <div className={styles.face}>
-        <Face o={o} />
+        <Face o={o} editing={editing} onText={onText} onDone={onDone} />
       </div>
       {handles && (
         <span aria-hidden>

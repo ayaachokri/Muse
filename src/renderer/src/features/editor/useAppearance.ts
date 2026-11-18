@@ -3,7 +3,7 @@ import type { NoteStyle } from '@shared/model/noteStyle'
 import type { UserTheme } from '@shared/model/userTheme'
 import { applyAesthetic, detachPreset, resetTweaks, sameStyle } from '../../themes/noteTheme'
 
-export type DockMode = 'aesthetic' | 'customize'
+export type DockMode = 'aesthetic' | 'customize' | 'objects'
 
 export interface TrayState {
   /** Which pane of the dock is showing. */

@@ -329,3 +329,72 @@
   width: 60%;
   height: 60%;
 }
+
+/* ───────── rich text inside notes (read and edited alike) ───────── */
+
+.sticky ul,
+.sticky ol,
+.textbox ul,
+.textbox ol {
+  margin: 0 0 0.45em;
+  padding-left: 1.3em;
+}
+.sticky li > p,
+.textbox li > p {
+  margin: 0 0 0.15em;
+}
+.sticky ul[data-type='taskList'],
+.textbox ul[data-type='taskList'] {
+  padding-left: 0;
+  list-style: none;
+}
+.sticky li[data-type='taskItem'],
+.textbox li[data-type='taskItem'] {
+  display: flex;
+  gap: 0.5em;
+  align-items: flex-start;
+}
+.sticky li[data-type='taskItem'] > label,
+.textbox li[data-type='taskItem'] > label {
+  flex: none;
+  margin-top: 0.22em;
+}
+.sticky li[data-type='taskItem'] input,
+.textbox li[data-type='taskItem'] input {
+  width: 0.95em;
+  height: 0.95em;
+  margin: 0;
+  accent-color: currentColor;
+}
+.sticky li[data-type='taskItem'] > div,
+.textbox li[data-type='taskItem'] > div {
+  flex: 1;
+  min-width: 0;
+}
+.sticky li[data-checked='true'] > div,
+.textbox li[data-checked='true'] > div {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+/* The editor inside a note: no frame of its own, just the note's paper and a solid outline. */
+.object[data-editing] {
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.object[data-editing]::before {
+  content: '';
+  position: absolute;
+  inset: calc(-6px * var(--inv, 1));
+  border: calc(2px * var(--inv, 1)) solid var(--obj-accent);
+  pointer-events: none;
+}
+.object [data-note-editor] :global(.ProseMirror) {
+  min-height: 100%;
+  outline: none;
+  cursor: text;
+}
+.object [data-note-editor] :global(.ProseMirror) p {
+  margin: 0 0 0.45em;
+}
