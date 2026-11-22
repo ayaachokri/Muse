@@ -119,7 +119,9 @@ interface Props {
   onRemove(): void
   onDuplicate(): void
   onClearSelection(): void
-  /** Hand the keyboard back to the page's text (Esc, or after deleting). */
+  /** After deleting: the keyboard stays with the page, so Ctrl+Z can bring the object back. */
+  onRemoved(): void
+  /** Hand the keyboard back to the page's text (Esc). */
   onLeave(): void
 }
 
@@ -169,6 +171,7 @@ export function ObjectLayer({
   onExitArrange,
   onLock,
   onReorder,
+  onRemoved,
   editingId,
   onEdit,
   onText,
@@ -562,7 +565,7 @@ export function ObjectLayer({
     if (!mod && (e.key === 'Delete' || e.key === 'Backspace')) {
       e.preventDefault()
       onRemove()
-      onLeave()
+      onRemoved()
       return
     }
     const step = e.shiftKey ? 10 : 1

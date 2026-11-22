@@ -219,3 +219,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* A sticker key shows the sticker itself. */
+.sticker {
+  min-width: 34px;
+  padding: 3px;
+}
+.sticker svg {
+  width: 27px;
+  height: 27px;
+  overflow: visible;
+}

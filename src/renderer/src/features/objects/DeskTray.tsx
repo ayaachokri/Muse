@@ -1,6 +1,7 @@
 import { useId, useState, type ReactElement, type ReactNode } from 'react'
 import type { ShapeName } from '@shared/model/objects'
 import type { NewObjectSpec, StackMove } from './objectsState'
+import { STICKERS, StickerArt } from './stickers'
 import { ZOOM, stepZoom, type AlignMode, type DistributeAxis } from './transform'
 import styles from './DeskTray.module.css'
 
@@ -84,11 +85,30 @@ const GLYPHS: Record<string, ReactElement> = {
       <path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />
     </Svg>
   ),
+  picture: (
+    <Svg>
+      <rect x="3.5" y="5" width="17" height="14" />
+      <circle cx="9" cy="10" r="1.6" />
+      <path d="M4 17l5-4.5 3.5 3L16 12l4 4.5" />
+    </Svg>
+  ),
   look: (
     <Svg>
       <path d="M5 19c0-2 1.2-3 3-3 1.4 0 2 .8 2 2 0 1.2-1 2-2.6 2H5z" />
       <path d="M9.5 15.5L19 5.5l-1-1-9.8 9.6" />
       <path d="M17 4.5l2.5 2.5" />
+    </Svg>
+  ),
+  undo: (
+    <Svg>
+      <path d="M9 7L4.5 11.5 9 16" />
+      <path d="M5 11.5h8a6 6 0 0 1 0 12" transform="translate(0 -4)" />
+    </Svg>
+  ),
+  redo: (
+    <Svg>
+      <path d="M15 7l4.5 4.5L15 16" />
+      <path d="M19 11.5h-8a6 6 0 0 0 0 12" transform="translate(0 -4)" />
     </Svg>
   ),
   lock: (
@@ -243,8 +263,17 @@ interface Props {
   selection: TraySelection
   /** A note's text is being edited in place. */
   editing: boolean
+  /** Undo and redo for the objects on the page (the toolbar's own keys are for the text). */
+  canUndo: boolean
+  canRedo: boolean
+  onUndo(): void
+  onRedo(): void
+  /** A short message to show for a moment: an undo, or why a picture was not added. */
+  notice: string | null
   /** Open the dock's Objects pane. */
   onLook(): void
+  /** Open the file picker to add pictures. */
+  onAddPicture(): void
   onDuplicate(): void
   onRemove(): void
   onLock(): void
@@ -288,7 +317,13 @@ export function DeskTray({
   onSnap,
   selection,
   editing,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+  notice,
   onLook,
+  onAddPicture,
   onDuplicate,
   onRemove,
   onLock,
@@ -302,7 +337,7 @@ export function DeskTray({
   const none = selection.count === 0
   const allLocked = selection.count > 0 && selection.locked === selection.count
   // Until someone picks a drawer, Arrange mode shows the handling one and writing shows the adding one.
-  const [picked, setPicked] = useState<'add' | 'handle' | 'lineup' | null>(null)
+  const [picked, setPicked] = useState<'add' | 'pictures' | 'handle' | 'lineup' | null>(null)
   const drawer = picked ?? (arrange ? 'handle' : 'add')
   return (
     <section
@@ -334,13 +369,37 @@ export function DeskTray({
         <span className={styles.count} aria-live="polite">
           {count === 0 ? 'Nothing yet' : `${count} on the page`}
         </span>
-        <span className={styles.tip}>
-          {editing
-            ? 'Ctrl+B · Ctrl+I · Esc to finish'
-            : arrange
-              ? 'Esc lets go, Esc again leaves'
-              : 'Double-click a note to write in it'}
+        <span className={styles.tip} role="status" data-notice={notice ? '' : undefined}>
+          {notice ??
+            (editing
+              ? 'Ctrl+B · Ctrl+I · Esc to finish'
+              : arrange
+                ? 'Esc lets go, Esc again leaves'
+                : 'Double-click a note to write in it')}
         </span>
+
+        <div className={styles.zoom} role="group" aria-label="Undo and redo for objects">
+          <button
+            type="button"
+            className={styles.key}
+            onClick={onUndo}
+            disabled={!canUndo}
+            aria-label="Undo object change"
+            title="Undo the last change to the objects (Ctrl+Z when an object has the keyboard, or in Arrange mode)"
+          >
+            {GLYPHS['undo']}
+          </button>
+          <button
+            type="button"
+            className={styles.key}
+            onClick={onRedo}
+            disabled={!canRedo}
+            aria-label="Redo object change"
+            title="Redo (Ctrl+Y)"
+          >
+            {GLYPHS['redo']}
+          </button>
+        </div>
 
         <button
           type="button"
@@ -403,7 +462,7 @@ export function DeskTray({
       {open && (
         <div id={drawerId} className={styles.drawer}>
           <div className={styles.tabs} role="tablist" aria-label="Desk drawers">
-            {(['add', 'handle', 'lineup'] as const).map((id) => (
+            {(['add', 'pictures', 'handle', 'lineup'] as const).map((id) => (
               <button
                 key={id}
                 type="button"
@@ -413,7 +472,13 @@ export function DeskTray({
                 aria-controls={`${drawerId}-${id}`}
                 onClick={() => setPicked(id)}
               >
-                {id === 'add' ? 'Add' : id === 'handle' ? 'Handle' : 'Line up'}
+                {id === 'add'
+                  ? 'Add'
+                  : id === 'pictures'
+                    ? 'Pictures'
+                    : id === 'handle'
+                      ? 'Handle'
+                      : 'Line up'}
               </button>
             ))}
           </div>
@@ -455,6 +520,45 @@ export function DeskTray({
                       title={label}
                     >
                       {GLYPHS[shape]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : drawer === 'pictures' ? (
+            <div
+              id={`${drawerId}-pictures`}
+              role="tabpanel"
+              aria-label="Pictures and stickers"
+              className={styles.panel}
+            >
+              <div className={styles.group} role="group" aria-label="Add a picture">
+                <span className={styles.cap}>Picture</span>
+                <div className={styles.keys}>
+                  <button
+                    type="button"
+                    className={`${styles.key} ${styles.wide}`}
+                    onClick={onAddPicture}
+                    title="Add pictures from your computer. You can also drop them on the page, or paste one."
+                  >
+                    {GLYPHS['picture']}
+                    <span>From file…</span>
+                  </button>
+                </div>
+              </div>
+              <div className={styles.group} role="group" aria-label="Add a sticker">
+                <span className={styles.cap}>Stickers</span>
+                <div className={styles.keys}>
+                  {STICKERS.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className={`${styles.key} ${styles.sticker}`}
+                      onClick={() => onAdd({ kind: 'sticker', stickerId: s.id })}
+                      aria-label={`Add sticker: ${s.label}`}
+                      title={s.label}
+                    >
+                      <StickerArt id={s.id} />
                     </button>
                   ))}
                 </div>

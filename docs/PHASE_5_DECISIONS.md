@@ -67,7 +67,7 @@ Code: `src/renderer/src/features/objects/*` (`objectsState`, `useObjects`, `Obje
 - **Two layers inside the sheet**, behind and in front of the text. The sheet is its own stacking context and everything the page is made of (title, rule, body) sits between the layers. Object positions are in the sheet's own pixels, measured from its top-left corner at 100% zoom.
 - **Objects save with the page.** They count as unsaved changes and are sent with every save, like the page's style and layout. Selecting an object is not an edit. A click that does not move anything leaves the page saved.
 - **Dragging only changes a CSS `translate`** on the dragged elements, with one state change on release, so the other objects are never touched: on a 200-object page, 40 drag moves changed 40 attributes on one element and inserted or removed nothing. Pressing an object never starts a text selection and never moves the caret.
-- **Keyboard equivalents:** Tab reaches every object and selects it; arrows move 1 px, Shift+arrows 10 px; Ctrl+D duplicates; Delete removes; Esc deselects and returns to the text. While an object has the focus, typing does nothing to the text; clicking the text, Esc, or deleting returns the keyboard to it.
+- **Keyboard equivalents:** Tab reaches every object and selects it; arrows move 1 px, Shift+arrows 10 px; Ctrl+D duplicates; Delete removes; Esc deselects and returns to the text. While an object has the focus, typing does nothing to the text; clicking the text or pressing Esc returns the keyboard to it. After Delete the keyboard stays with the page (changed in 5h), so Ctrl+Z can bring the object back.
 - **Locked objects** can be selected but not moved, and Delete does not remove them.
 - **Zoom (50, 75, 100, 125, 150, 200%)** uses CSS `zoom` on the sheet, converted in one place (`screenToPageDelta`). Checked in real Electron at 50% and 200%: rects are in screen pixels, text editing and caret placement stay correct, and a drag moves the object by exactly the pointer distance divided by the zoom.
 - **The Desk tray** hangs under the type tray: a luggage-tag handle, printed compartment labels (Paper, Shapes, Selection), the same raised keys. Closed, it shows the tag, a count and the zoom control. It adds sticky notes, text boxes and eight shapes, and shows Duplicate and Remove for the selection.
@@ -160,6 +160,37 @@ Code: `ObjectTextEditor.tsx`, `noteExtensions.ts`, `DocView.tsx`, `ObjectsPanel.
 - Text longer than the note is cut off at its edge; resize the note.
 - The font choice was verified with a simulated change event, because a native drop-down cannot be driven with synthetic mouse events; the "any colour" input was not exercised.
 
+## 5h — pictures, stickers and undo (done)
+
+Code: `usePictures.ts`, `stickers.tsx`, `objectsHistory.ts`, plus `newObject` / `setImageSelected` in `objectsState.ts`, undo and redo in `useObjects.ts`, the Pictures drawer in `DeskTray.tsx`, and picture controls in `ObjectsPanel.tsx`.
+
+**Pictures**
+
+- Three ways in: the **From file…** key in the Pictures drawer (main opens the picker), **dropping files** on the window, and **pasting an image**. Dropped and pasted files travel as bytes; what a file really is is decided in main from its contents (5c). The original file is kept untouched.
+- A picture arrives at **its own proportions, no larger than 360 px on its long side, and never blown up**. A dropped picture lands where it was dropped; a picked or pasted one in the middle of what is on screen. Several at once step aside from each other. Up to 20 files at once.
+- A file that is refused (not a picture, too large, over the pixel limit) is named in the Desk bar with its plain reason, and nothing is added.
+- The inspector shows **Picture fit** (Fill, Whole, Stretch) and **Frame** (None, Polaroid, Outline, Rounded) for pictures, and **Flip** for stickers. Pictures show no paper or text controls.
+
+**Stickers**
+
+- Twelve original drawings: sun, moon, cloud, flower, leaf, heart, star, coffee, book, pencil, paper clip, envelope. They are painted with four colours the page supplies (paper, shape, accent, ink), so the same sun is gold on one aesthetic and chalky on another, and carry a white die-cut edge. A sticker that a newer version of MUSE added shows its name instead of failing.
+
+**Undo and redo for objects**
+
+- Separate from the page's text undo, as agreed. **Ctrl+Z / Ctrl+Y (and Ctrl+Shift+Z) act on the objects when the keyboard is on an object, on the page itself, in Arrange mode, or in the dock's buttons. They leave the native text undo alone when the keyboard is in the page's text, in a note being written, or in any field.** The Desk bar has its own Undo and Redo keys, labelled "object", and says "Undid the last change" for a moment.
+- 100 steps. A quick run of the same kind of change (arrow-key nudges, typing in a note, dragging a slider, a repeated colour) folds into one step. A new change clears what could be redone. Undo and redo mark the page unsaved. The history starts clean each time a page is opened; it is not saved.
+- **A design change found by testing:** after pressing Delete, the keyboard used to move to the page text, so Ctrl+Z undid text instead of bringing the object back. After Delete the keyboard now stays with the page. Esc still returns to the text. The Desk's Remove key no longer moves the keyboard either.
+
+**Bugs and gaps found on the way:** the Delete/undo focus problem above; a defensive line in the history (clearing redo when folding a change) that no test covered, now covered; my own test expected a small picture to be enlarged.
+
+**Not verified in the sandbox:** the native file picker, and a real Ctrl+V of an image copied from another program (paste is tested with a simulated paste event). Drag-and-drop of real files from disk is tested with real files.
+
+**Known limits:**
+
+- Undo covers the objects only. The page's text, title, width and aesthetic have their own history or none.
+- Dropping a folder, or a type MUSE does not read (SVG, BMP), is refused with a reason. A picture whose file goes missing shows a placeholder.
+- Pictures are shown at full size; thumbnails (and the 200-object stress test) are 5i.
+
 ## Planned limits and open points
 
 - **Multi-select (proposal, to confirm in 5e):** move, rotate about the group's centre, and uniform scale. No non-uniform group scaling when members have different rotations, because it would shear them.
@@ -178,5 +209,5 @@ Code: `ObjectTextEditor.tsx`, `noteExtensions.ts`, `DocView.tsx`, `ObjectsPanel.
 | 5e   | Resize, rotate, multi-select, marquee (done)                                                                            |
 | 5f   | Layering (above/below text), Arrange mode, lock, align, snapping, keyboard equivalents (done)                           |
 | 5g   | Sticky and text-box editing, object inspector in the appearance dock, `object.sticky.shadow` decision (done)            |
-| 5h   | Image and sticker insertion, starter sticker set, object undo/redo                                                      |
+| 5h   | Image and sticker insertion, starter sticker set, object undo/redo (done)                                               |
 | 5i   | Persistence checks, 200-object performance, accessibility, smoke checks, Phase 5 report                                 |

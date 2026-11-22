@@ -30,6 +30,7 @@ import { ObjectsPanel } from '../objects/ObjectsPanel'
 import type { NewObjectSpec } from '../objects/objectsState'
 import { pageHeightFor } from '../objects/transform'
 import { useMarquee } from '../objects/useMarquee'
+import { usePictures } from '../objects/usePictures'
 import { useObjects } from '../objects/useObjects'
 import { useWindowCloseGuard } from './useWindowCloseGuard'
 import { toPageStyle } from '../../themes/noteTheme'
@@ -85,6 +86,15 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
   // The sticky note or text box whose words are being written in place, if any.
   const [editingId, setEditingId] = useState<string | null>(null)
   const startEditing = useCallback((id: string) => setEditingId(id), [])
+  // A short message in the Desk bar: an undo, or why a picture could not be added.
+  const [notice, setNotice] = useState<string | null>(null)
+  const noticeTimer = useRef<number | undefined>(undefined)
+  const say = useCallback((text: string) => {
+    setNotice(text)
+    window.clearTimeout(noticeTimer.current)
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 6000)
+  }, [])
+  useEffect(() => () => window.clearTimeout(noticeTimer.current), [])
   const stopEditing = useCallback((id: string, reason: 'escape' | 'blur') => {
     setEditingId((current) => (current === id ? null : current))
     // After Esc the keyboard stays with the note, so Enter can start writing again.
@@ -371,6 +381,27 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
     editor.setEditable(true)
     editor.commands.focus()
   }, [clearSelection, editor])
+  // Ctrl+Z and Ctrl+Y undo the OBJECTS when the keyboard is on an object, on the page, or in
+  // Arrange mode. When it is in the page's text, in a note being written, or in any field, the
+  // text keeps its own undo and this stays out of the way.
+  const { undo: undoObjects, redo: redoObjects } = objects
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented) return
+      const key = e.key.toLowerCase()
+      const isUndo = key === 'z' && !e.shiftKey
+      const isRedo = key === 'y' || (key === 'z' && e.shiftKey)
+      if (!isUndo && !isRedo) return
+      const target = e.target instanceof Element ? e.target : null
+      if (target?.closest('[data-editing], input, textarea, select, [contenteditable="true"]'))
+        return
+      e.preventDefault()
+      say(isUndo ? undoObjects() : redoObjects())
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [undoObjects, redoObjects, say])
+
   // Esc anywhere leaves Arrange mode. An object that has the focus handles Esc itself first
   // (the first press lets go of the selection), so this only acts when nothing else did.
   useEffect(() => {
@@ -399,22 +430,39 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
   const toggleLock = () =>
     objects.lock(!(traySelection.count > 0 && traySelection.locked === traySelection.count))
   /** Put a new object in the middle of what is on screen, in page pixels. */
-  const addObject = (spec: NewObjectSpec) => {
+  const placement = (client?: { x: number; y: number }) => {
     const sheet = sheetRef.current
     let center = { x: widthRef.current / 2, y: 260 }
     let pageWidth = widthRef.current
     if (sheet) {
       const r = sheet.getBoundingClientRect()
-      const seenLeft = Math.max(r.left, 0)
-      const seenRight = Math.min(r.right, window.innerWidth)
-      center = {
-        x: ((seenLeft + seenRight) / 2 - r.left) / zoom,
-        y: (window.innerHeight * 0.55 - r.top) / zoom
+      if (client) {
+        // Where something was dropped: the pointer, in page pixels.
+        center = { x: (client.x - r.left) / zoom, y: (client.y - r.top) / zoom }
+      } else {
+        const seenLeft = Math.max(r.left, 0)
+        const seenRight = Math.min(r.right, window.innerWidth)
+        center = {
+          x: ((seenLeft + seenRight) / 2 - r.left) / zoom,
+          y: (window.innerHeight * 0.55 - r.top) / zoom
+        }
       }
       pageWidth = r.width / zoom
     }
+    return { center, pageWidth }
+  }
+  const addObject = (spec: NewObjectSpec) => {
+    const { center, pageWidth } = placement()
     objects.add(spec, center, pageWidth)
   }
+  // Pictures come in by the picker, by dropping files on the window, and by pasting an image.
+  const pictures = usePictures({
+    place: (info, client) => {
+      const { center, pageWidth } = placement(client)
+      objects.add({ kind: 'image', asset: info }, center, pageWidth)
+    },
+    say
+  })
   // Pressing on the page itself (not on an object) lets go of the selection.
   const clearOnPageClick = (e: React.PointerEvent) => {
     if (objects.selected.length === 0) return
@@ -445,6 +493,7 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
       onExitArrange={exitArrange}
       onLock={toggleLock}
       onReorder={objects.reorder}
+      onRemoved={() => sheetRef.current?.focus({ preventScroll: true })}
       editingId={editing}
       onEdit={startEditing}
       onText={objects.setText}
@@ -527,7 +576,13 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
           count={objects.objects.length}
           selection={traySelection}
           editing={editing !== null}
+          canUndo={objects.canUndo}
+          canRedo={objects.canRedo}
+          onUndo={() => say(objects.undo())}
+          onRedo={() => say(objects.redo())}
+          notice={notice}
           onLook={() => appearance.open('objects')}
+          onAddPicture={() => void pictures.pick()}
           arrange={arrange}
           onArrange={() => (arrange ? exitArrange() : enterArrange())}
           snap={snap}
@@ -541,10 +596,7 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
           onZoom={setZoom}
           onAdd={addObject}
           onDuplicate={objects.duplicate}
-          onRemove={() => {
-            objects.remove()
-            editor.commands.focus()
-          }}
+          onRemove={objects.remove}
         />
       </div>
 
@@ -555,6 +607,7 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
         >
           <article
             ref={sheetRef}
+            tabIndex={-1}
             className={styles.sheet}
             style={sheetStyle}
             onPointerDownCapture={(e) => {
@@ -658,6 +711,7 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
             selected={chosen}
             onStyle={objects.setStyle}
             onOpacity={objects.setOpacity}
+            onImage={objects.setImage}
             onMode={appearance.setMode}
             onClose={closePicker(appearance.cancel)}
           />

@@ -188,4 +188,65 @@ describe('useObjects', () => {
     act(() => api().selectAll(true))
     expect(api().selected).toHaveLength(2)
   })
+
+  it('undoes and redoes object changes, and marks the page edited each time', () => {
+    const { api, onEdited } = mount()
+    act(() => api().add({ kind: 'sticky' }, { x: 300, y: 300 }, 820))
+    const id = api().objects[0]!.id
+    const x0 = api().objects[0]!.x
+    act(() => api().moveBy([id], { x: 40, y: 0 }))
+    expect(api().canUndo).toBe(true)
+    expect(api().canRedo).toBe(false)
+    onEdited.mockClear()
+    let said = ''
+    act(() => {
+      said = api().undo()
+    })
+    expect(said).toBe('Undid the last change')
+    expect(api().objects[0]!.x).toBe(x0)
+    expect(api().canRedo).toBe(true)
+    expect(onEdited).toHaveBeenCalledTimes(1)
+    act(() => api().redo())
+    expect(api().objects[0]!.x).toBe(x0 + 40)
+    act(() => api().undo())
+    act(() => api().undo()) // undoes the add
+    expect(api().objects).toHaveLength(0)
+    expect(api().canUndo).toBe(false)
+    act(() => {
+      said = api().undo()
+    })
+    expect(said).toBe('Nothing to undo')
+  })
+
+  it('folds a quick run of the same kind of change into one step', () => {
+    const { api } = mount()
+    act(() => api().add({ kind: 'sticky' }, { x: 300, y: 300 }, 820))
+    const id = api().objects[0]!.id
+    const x0 = api().objects[0]!.x
+    for (let i = 0; i < 5; i++) act(() => api().moveBy([id], { x: 1, y: 0 }))
+    expect(api().objects[0]!.x).toBe(x0 + 5)
+    act(() => api().undo())
+    expect(api().objects[0]!.x).toBe(x0) // all five nudges at once
+  })
+
+  it('keeps only the selection that still exists, and a new change clears redo', () => {
+    const { api } = mount()
+    act(() => api().add({ kind: 'sticky' }, { x: 200, y: 300 }, 820))
+    act(() => api().add({ kind: 'textbox' }, { x: 500, y: 300 }, 820))
+    expect(api().selected).toHaveLength(1)
+    act(() => api().undo()) // the text box goes
+    expect(api().selected).toEqual([])
+    expect(api().canRedo).toBe(true)
+    act(() => api().add({ kind: 'sticky' }, { x: 100, y: 100 }, 820))
+    expect(api().canRedo).toBe(false)
+  })
+
+  it('loading a page starts a clean history', () => {
+    const { api } = mount()
+    act(() => api().add({ kind: 'sticky' }, { x: 300, y: 300 }, 820))
+    const loaded = [api().objects[0] as SceneObject]
+    act(() => api().adopt(loaded))
+    expect(api().canUndo).toBe(false)
+    expect(api().canRedo).toBe(false)
+  })
 })

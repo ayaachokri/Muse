@@ -16,6 +16,7 @@ import {
   reorderSelected,
   selectEverything,
   setLayerSelected,
+  setImageSelected,
   setLocked,
   select,
   selectIds,
@@ -484,5 +485,103 @@ describe('selectEverything', () => {
     const { a, b, c } = three()
     const s = selectEverything(emptyObjects([a, { ...b, layer: 'below' as const }, c]))
     expect(s.selected).toHaveLength(3)
+  })
+})
+
+describe('pictures and stickers', () => {
+  const asset = (w: number | null, h: number | null, name: string | null = 'holiday.png') => ({
+    id: 'a'.repeat(64),
+    width: w,
+    height: h,
+    name
+  })
+  const picture = (w: number | null, h: number | null, name?: string | null) =>
+    newObject({ kind: 'image', asset: asset(w, h, name) }, randomUUID(), {
+      x: 10,
+      y: 20
+    }) as Extract<SceneObject, { kind: 'image' }>
+
+  it('a picture arrives at its own proportions, scaled down to fit', () => {
+    expect(picture(1000, 500)).toMatchObject({
+      w: 360,
+      h: 180,
+      kind: 'image',
+      fit: 'cover',
+      frame: 'none'
+    })
+    expect(picture(300, 600)).toMatchObject({ w: 180, h: 360 })
+  })
+  it('a small picture is not blown up, and an unknown size gets a sensible one', () => {
+    expect(picture(120, 80)).toMatchObject({ w: 120, h: 80 })
+    expect(picture(null, null)).toMatchObject({ w: 240, h: 180 })
+  })
+  it('a very thin picture still has a usable size', () => {
+    const o = picture(4000, 10)
+    expect(o.h).toBeGreaterThanOrEqual(24)
+    expect(validateObjects([o])).toBeNull()
+  })
+  it('carries the file name, cleaned, and leaves it out when there is none', () => {
+    expect(picture(10, 10, 'a\nb.png').name).toBe('a b.png')
+    expect(picture(10, 10, null).name).toBeUndefined()
+    expect(picture(10, 10, 'x'.repeat(300)).name).toHaveLength(100)
+  })
+  it('a picture points at its imported file and a sticker at a bundled one; both are valid', () => {
+    const p = picture(640, 480)
+    const st = newObject({ kind: 'sticker', stickerId: 'sun' }, randomUUID(), { x: 0, y: 0 })
+    expect(p.source).toEqual({ type: 'asset', id: 'a'.repeat(64) })
+    expect(st).toMatchObject({
+      kind: 'sticker',
+      source: { type: 'builtin', id: 'sun' },
+      flipX: false,
+      w: 120
+    })
+    expect(validateObjects([p, st])).toBeNull()
+  })
+  it('new pictures step aside from each other like any other object', () => {
+    const first = placeNew(
+      emptyObjects(),
+      { kind: 'image', asset: asset(300, 300) },
+      randomUUID(),
+      { x: 400, y: 400 },
+      820
+    )
+    const second = placeNew(
+      addObject(emptyObjects(), first),
+      { kind: 'image', asset: asset(300, 300) },
+      randomUUID(),
+      { x: 400, y: 400 },
+      820
+    )
+    expect(second.x).not.toBe(first.x)
+  })
+})
+
+describe('setImageSelected', () => {
+  const pic = () =>
+    newObject(
+      { kind: 'image', asset: { id: 'b'.repeat(64), width: 300, height: 200, name: null } },
+      randomUUID(),
+      { x: 0, y: 0 }
+    )
+  const stk = () =>
+    newObject({ kind: 'sticker', stickerId: 'moon' }, randomUUID(), { x: 200, y: 0 })
+  it('sets fit and frame on pictures, and flips stickers', () => {
+    const p = pic()
+    const q = stk()
+    const s = picked(p, q)
+    const out = setImageSelected(s, { fit: 'contain', frame: 'polaroid', flipX: true })
+    expect(out.objects[0]).toMatchObject({ fit: 'contain', frame: 'polaroid' })
+    expect(out.objects[1]).toMatchObject({ flipX: true })
+    expect(validateObjects(out.objects as SceneObject[])).toBeNull()
+  })
+  it('leaves other kinds, locked objects and unchanged settings alone', () => {
+    const p = { ...pic(), locked: true }
+    const s = picked(p)
+    expect(setImageSelected(s, { frame: 'rounded' })).toBe(s)
+    const n = sticky()
+    const t = picked(n)
+    expect(setImageSelected(t, { fit: 'fill', flipX: true })).toBe(t)
+    const u = picked(pic())
+    expect(setImageSelected(u, { fit: 'cover' })).toBe(u)
   })
 })

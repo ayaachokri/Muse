@@ -4,6 +4,7 @@ import type { SceneObject, ObjectStyle } from '@shared/model/objects'
 import { docToLines } from './docText'
 import { DocView } from './DocView'
 import { ObjectTextEditor } from './ObjectTextEditor'
+import { StickerArt, hasSticker } from './stickers'
 import { handleCursor, type HandleId } from './transform'
 import styles from './ObjectView.module.css'
 
@@ -103,8 +104,17 @@ function Face({ o, editing, onText, onDone }: FaceProps): ReactElement {
     case 'sticker':
     case 'image': {
       if (o.source.type === 'builtin') {
-        // Bundled stickers arrive with the sticker set; until then show where one sits.
-        return <div className={styles.pending}>{o.source.id}</div>
+        // A sticker MUSE ships with. One it does not know (from a newer version) shows its name.
+        return hasSticker(o.source.id) ? (
+          <div
+            className={styles.stickerArt}
+            data-flip={o.kind === 'sticker' && o.flipX ? '' : undefined}
+          >
+            <StickerArt id={o.source.id} />
+          </div>
+        ) : (
+          <div className={styles.pending}>{o.source.id}</div>
+        )
       }
       if (broken) return <div className={styles.missing}>Picture missing</div>
       return (

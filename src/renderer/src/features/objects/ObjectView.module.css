@@ -398,3 +398,25 @@
 .object [data-note-editor] :global(.ProseMirror) p {
   margin: 0 0 0.45em;
 }
+
+/* ───────── bundled stickers: four page colours and a die-cut white edge ───────── */
+
+.stickerArt {
+  position: absolute;
+  inset: 0;
+  --st-a: var(--obj-sticky-bg, #ffd35a);
+  --st-b: var(--obj-shape, #7fcdbb);
+  --st-c: var(--obj-accent, #e8654f);
+  --st-ink: var(--obj-ink, #25222a);
+}
+.stickerArt svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff)
+    drop-shadow(0 -1.5px 0 #fff);
+}
+.stickerArt[data-flip] svg {
+  transform: scaleX(-1);
+}

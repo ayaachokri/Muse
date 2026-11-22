@@ -46,8 +46,23 @@ const para = (text: string): NoteDoc => ({
   content: [{ type: 'paragraph', content: [{ type: 'text', text }] }]
 })
 
+/** What is needed to put an imported picture on the page (a subset of what the import returns). */
+export interface PictureInfo {
+  id: string
+  width: number | null
+  height: number | null
+  name: string | null
+}
+
 export type NewObjectSpec =
-  { kind: 'sticky' } | { kind: 'textbox' } | { kind: 'shape'; shape: ShapeName }
+  | { kind: 'sticky' }
+  | { kind: 'textbox' }
+  | { kind: 'shape'; shape: ShapeName }
+  | { kind: 'image'; asset: PictureInfo }
+  | { kind: 'sticker'; stickerId: string }
+
+/** A picture arrives at its own proportions, no larger than this on its longer side. */
+export const PICTURE_START_SIZE = 360
 
 /** What each kind starts as: a sensible size, no colours chosen (so it follows the aesthetic). */
 export function newObject(spec: NewObjectSpec, id: string, at: Point): SceneObject {
@@ -65,6 +80,37 @@ export function newObject(spec: NewObjectSpec, id: string, at: Point): SceneObje
       return { ...base, kind: 'sticky', w: 200, h: 200, style: {}, text: para('Sticky note') }
     case 'textbox':
       return { ...base, kind: 'textbox', w: 260, h: 90, style: {}, text: para('Text') }
+    case 'image': {
+      const { width, height, name } = spec.asset
+      const w0 = width ?? 240
+      const h0 = height ?? 180
+      const scale = Math.min(1, PICTURE_START_SIZE / Math.max(w0, h0))
+      const clean = (name ?? '')
+        .replace(/[\r\n]/g, ' ')
+        .trim()
+        .slice(0, OBJECT_LIMITS.maxNameLength)
+      return {
+        ...base,
+        kind: 'image',
+        w: Math.max(24, Math.round(w0 * scale)),
+        h: Math.max(24, Math.round(h0 * scale)),
+        style: {},
+        source: { type: 'asset', id: spec.asset.id },
+        fit: 'cover',
+        frame: 'none',
+        ...(clean ? { name: clean } : {})
+      }
+    }
+    case 'sticker':
+      return {
+        ...base,
+        kind: 'sticker',
+        w: 120,
+        h: 120,
+        style: {},
+        source: { type: 'builtin', id: spec.stickerId },
+        flipX: false
+      }
     case 'shape': {
       const size =
         spec.shape === 'arrow'
@@ -421,6 +467,36 @@ export function selectionTraits(objects: readonly SceneObject[]): {
 }
 
 export const STYLE_LIMITS = OBJECT_LIMITS
+
+/** How pictures fill their box, how they are framed, and whether a sticker faces the other way. */
+export interface ImagePatch {
+  fit?: 'cover' | 'contain' | 'fill'
+  frame?: 'none' | 'polaroid' | 'tape' | 'rounded'
+  flipX?: boolean
+}
+
+/** Change pictures and stickers in the selection (anything else, and locked ones, are skipped). */
+export function setImageSelected(s: ObjectsState, patch: ImagePatch): ObjectsState {
+  let changed = false
+  const objects = s.objects.map((o) => {
+    if (!isSelected(s, o.id) || o.locked) return o
+    let next: SceneObject = o
+    if (o.kind === 'image') {
+      next = {
+        ...o,
+        ...(patch.fit ? { fit: patch.fit } : null),
+        ...(patch.frame ? { frame: patch.frame } : null)
+      }
+    } else if (o.kind === 'sticker' && patch.flipX !== undefined) {
+      next = { ...o, flipX: patch.flipX }
+    }
+    if (next === o || JSON.stringify(next) === JSON.stringify(o)) return o
+    if (validateObject(next) !== null) return o
+    changed = true
+    return next
+  })
+  return changed ? { ...s, objects } : s
+}
 
 export type SelectionOp =
   /** Grow (+) or shrink (−) width and height, in the object's own directions, by pixels. */

@@ -4,7 +4,7 @@ import type { ObjectStyle, SceneObject } from '@shared/model/objects'
 import { DockTabs } from '../editor/DockTabs'
 import type { DockMode } from '../editor/useAppearance'
 import dock from '../editor/AppearanceTray.module.css'
-import { selectionTraits, sharedStyle, type StylePatch } from './objectsState'
+import { selectionTraits, sharedStyle, type ImagePatch, type StylePatch } from './objectsState'
 import { INK_COLOURS, PAPER_COLOURS } from './palette'
 import styles from './ObjectsPanel.module.css'
 
@@ -19,6 +19,17 @@ const STROKES = [
   { value: 'dashed', label: 'Dashed' },
   { value: 'dotted', label: 'Dotted' },
   { value: 'double', label: 'Double' }
+] as const
+const FITS = [
+  { value: 'cover', label: 'Fill' },
+  { value: 'contain', label: 'Whole' },
+  { value: 'fill', label: 'Stretch' }
+] as const
+const FRAMES = [
+  { value: 'none', label: 'None' },
+  { value: 'polaroid', label: 'Polaroid' },
+  { value: 'tape', label: 'Outline' },
+  { value: 'rounded', label: 'Rounded' }
 ] as const
 const ALIGNS = [
   { value: 'left', label: 'Align left' },
@@ -188,6 +199,7 @@ interface Props {
   selected: readonly SceneObject[]
   onStyle(patch: StylePatch): void
   onOpacity(opacity: number): void
+  onImage(patch: ImagePatch): void
   onMode(mode: DockMode): void
   onClose(): void
 }
@@ -201,6 +213,7 @@ export function ObjectsPanel({
   selected,
   onStyle,
   onOpacity,
+  onImage,
   onMode,
   onClose
 }: Props): ReactElement {
@@ -209,6 +222,13 @@ export function ObjectsPanel({
   const traits = selectionTraits(free)
   const fontValue = shared.font === 'mixed' ? '__mixed' : (shared.font ?? '')
   const size = typeof shared.fontSize === 'number' ? shared.fontSize : undefined
+  const pictures = free.filter((o) => o.kind === 'image')
+  const stickers = free.filter((o) => o.kind === 'sticker')
+  const same = <T,>(values: T[]): T | 'mixed' | undefined =>
+    values.length === 0 ? undefined : values.every((v) => v === values[0]) ? values[0] : 'mixed'
+  const fitNow = same(pictures.map((o) => (o.kind === 'image' ? o.fit : 'cover')))
+  const frameNow = same(pictures.map((o) => (o.kind === 'image' ? o.frame : 'none')))
+  const flippedNow = same(stickers.map((o) => (o.kind === 'sticker' ? o.flipX : false)))
 
   return (
     <section
@@ -232,6 +252,38 @@ export function ObjectsPanel({
 
       {free.length > 0 && (
         <div className={styles.grid}>
+          {pictures.length > 0 && (
+            <>
+              <Segments
+                label="Picture fit"
+                wide
+                options={FITS}
+                value={fitNow}
+                onPick={(v) => onImage({ fit: v })}
+              />
+              <Segments
+                label="Frame"
+                wide
+                options={FRAMES}
+                value={frameNow}
+                onPick={(v) => onImage({ frame: v })}
+              />
+            </>
+          )}
+          {stickers.length > 0 && (
+            <Field label="Direction">
+              <div className={styles.segs}>
+                <button
+                  type="button"
+                  className={styles.seg}
+                  aria-pressed={flippedNow === true}
+                  onClick={() => onImage({ flipX: flippedNow !== true })}
+                >
+                  Flip
+                </button>
+              </div>
+            </Field>
+          )}
           {traits.hasFill && (
             <Colour
               label="Paper"

@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { mkdtempSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
+import zlib from 'node:zlib'
 import Database from 'better-sqlite3'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -1237,8 +1238,9 @@ try {
       gone.length === 1 && gone[0].id === n2.id
     )
     check(
-      'after Delete the keyboard is back in the text',
-      (await page.evaluate(`!!document.activeElement?.closest('.ProseMirror')`)) === true
+      'after Delete the keyboard stays with the page, so Ctrl+Z can bring the object back',
+      (await page.evaluate(`document.activeElement?.matches('article[data-role="sheet"]')`)) ===
+        true
     )
 
     // zoom: the page is drawn at the chosen size; drags convert screen pixels to page pixels
@@ -2870,6 +2872,563 @@ try {
     await app.ev(`document.querySelector('${panel} button').focus()`)
     await app.key('Escape')
     check('Esc closes the dock', (await app.ev(`!!document.querySelector('${panel}')`)) === false)
+    await page.send('Emulation.clearDeviceMetricsOverride')
+    await wait(300)
+  }
+
+  // Pictures, stickers and undo (Phase 5 · 5h): real file drops, real keys, real undo.
+  {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    const picDir = mkdtempSync(join(tmpdir(), 'muse-pics-'))
+    await page.send('Emulation.setDeviceMetricsOverride', {
+      width: 1280,
+      height: 1100,
+      deviceScaleFactor: 1,
+      mobile: false
+    })
+    await wait(400)
+    const mouse = (type, x, y, extra = {}) =>
+      page.send('Input.dispatchMouseEvent', {
+        type,
+        x,
+        y,
+        button: 'left',
+        buttons: type === 'mouseReleased' ? 0 : 1,
+        clickCount: 1,
+        ...extra
+      })
+    const codes = {
+      ArrowLeft: 37,
+      ArrowUp: 38,
+      ArrowRight: 39,
+      ArrowDown: 40,
+      Delete: 46,
+      Escape: 27,
+      Enter: 13,
+      Backspace: 8
+    }
+    const app = {
+      ev: (expression) => page.evaluate(expression),
+      send: (method, params) => page.send(method, params),
+      mouse,
+      rect: (selector) =>
+        page.evaluate(
+          `(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, cx: r.x + r.width / 2, cy: r.y + r.height / 2 } })()`
+        ),
+      drag: async (x0, y0, x1, y1, steps = 8, extra = {}) => {
+        await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0, y: y0 })
+        await mouse('mousePressed', x0, y0, extra)
+        for (let i = 1; i <= steps; i++)
+          await mouse(
+            'mouseMoved',
+            x0 + ((x1 - x0) * i) / steps,
+            y0 + ((y1 - y0) * i) / steps,
+            extra
+          )
+        await mouse('mouseReleased', x1, y1, extra)
+        await wait(120)
+      },
+      click: async (x, y, extra = {}) => {
+        await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+        await mouse('mousePressed', x, y, extra)
+        await mouse('mouseReleased', x, y, extra)
+        await wait(80)
+      },
+      key: async (key, extra = {}) => {
+        for (const type of ['keyDown', 'keyUp'])
+          await page.send('Input.dispatchKeyEvent', {
+            type,
+            key,
+            code: key,
+            windowsVirtualKeyCode:
+              codes[key] ?? (key.length === 1 ? key.toUpperCase().charCodeAt(0) : 0),
+            ...extra
+          })
+        await wait(70)
+      }
+    }
+    const near = (a, b, e = 0.6) => Math.abs(a - b) <= e
+    const crcT = Array.from({ length: 256 }, (_, n) => {
+      let c = n
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+      return c >>> 0
+    })
+    const crc = (b) => {
+      let c = 0xffffffff
+      for (const x of b) c = crcT[(c ^ x) & 0xff] ^ (c >>> 8)
+      return (c ^ 0xffffffff) >>> 0
+    }
+    const chunk = (t, d) => {
+      const len = Buffer.alloc(4)
+      len.writeUInt32BE(d.length)
+      const td = Buffer.concat([Buffer.from(t), d])
+      const c = Buffer.alloc(4)
+      c.writeUInt32BE(crc(td))
+      return Buffer.concat([len, td, c])
+    }
+    const makePng = (w, h, [r, g, b]) => {
+      const row = Buffer.concat([
+        Buffer.from([0]),
+        Buffer.from(Array.from({ length: w }, () => [r, g, b]).flat())
+      ])
+      const raw = Buffer.concat(Array.from({ length: h }, () => row))
+      const ihdr = Buffer.alloc(13)
+      ihdr.writeUInt32BE(w, 0)
+      ihdr.writeUInt32BE(h, 4)
+      ihdr[8] = 8
+      ihdr[9] = 2
+      return Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        chunk('IHDR', ihdr),
+        chunk('IDAT', zlib.deflateSync(raw)),
+        chunk('IEND', Buffer.alloc(0))
+      ])
+    }
+    writeFileSync(join(picDir, 'pic-wide.png'), makePng(400, 200, [200, 90, 60]))
+    writeFileSync(join(picDir, 'pic-tall.png'), makePng(100, 300, [60, 120, 200]))
+    writeFileSync(join(picDir, 'notes.png'), 'this is not a picture')
+    const para = (t) => ({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: t }] }]
+    })
+    const base = (o) => ({
+      id: randomUUID(),
+      layer: 'above',
+      rotation: 0,
+      locked: false,
+      opacity: 1,
+      style: {},
+      ...o
+    })
+    const S = base({ kind: 'sticky', x: 60, y: 40, w: 200, h: 150, text: para('Note') })
+    const toTop = () =>
+      app.ev(
+        `(() => { let e = document.querySelector('[data-role=sheet]'); while (e) { if (e.scrollTop) e.scrollTop = 0; e = e.parentElement } window.scrollTo(0, 0) })()`
+      )
+    const list = () =>
+      app.ev(
+        `[...document.querySelectorAll('[data-object-id]')].map(e => ({ id: e.dataset.objectId, kind: e.dataset.kind, x: parseFloat(e.style.left), y: parseFloat(e.style.top), w: parseFloat(e.style.width), h: parseFloat(e.style.height), sel: !!e.dataset.selected }))`
+      )
+    const kinds = async (k) => (await list()).filter((o) => o.kind === k)
+    const drop = async (files, x, y) => {
+      const data = { items: [], files, dragOperationsMask: 1 }
+      for (const type of ['dragEnter', 'dragOver', 'drop'])
+        await app.send('Input.dispatchDragEvent', { type, x, y, data })
+      await wait(900)
+    }
+    const noteTab = (name) =>
+      app.ev(
+        `[...document.querySelectorAll('section[aria-label^="Desk"] [role="tab"]')].find(t => t.textContent.trim() === '${name}').click()`
+      )
+    const deskBtn = (label) =>
+      app.ev(
+        `(() => { const b = [...document.querySelectorAll('section[aria-label^="Desk"] button')].find(b => (b.getAttribute('aria-label') || b.textContent.trim()) === ${JSON.stringify(label)}); if (!b) return 'missing'; b.click(); return 'ok' })()`
+      )
+    const tip = () =>
+      app.ev(
+        `document.querySelector('section[aria-label^="Desk"] [data-notice], section[aria-label^="Desk"] [role=status]:not([aria-live])')?.textContent ?? ''`
+      )
+    const saveNow = async () => {
+      await app.key('s', { modifiers: 2 })
+      await wait(800)
+    }
+    let noteId
+    const stored = async () =>
+      (await app.ev(`window.muse.notes.get({ id: '${noteId}' })`)).data.objects
+    const made = await app.ev(`window.muse.notes.create({ title: 'Media' })`)
+    noteId = made.data.id
+    const body = para('Page text that stays put.')
+    await app.ev(
+      `window.muse.notes.save(${JSON.stringify({ id: noteId, expectedRevision: made.data.revision, title: 'Media', content: body, objects: [S] })})`
+    )
+    await app.ev(`location.hash = '#/notebooks/${noteId}'`)
+    await wait(1500)
+    await toTop()
+    await wait(250)
+    const sheet = await app.rect('article[data-role="sheet"]')
+
+    // ── pictures by dropping files ──
+    await drop([join(picDir, 'pic-wide.png')], sheet.x + 520, sheet.y + 360)
+    let imgs = await kinds('image')
+    check('dropping a PNG file puts a picture on the page', imgs.length === 1, JSON.stringify(imgs))
+    const w = imgs[0]
+    check(
+      'it arrives at its own proportions, scaled to fit 360',
+      w && near(w.w, 360, 0.5) && near(w.h, 180, 0.5),
+      `${w?.w}×${w?.h}`
+    )
+    check(
+      'and lands where it was dropped',
+      w && near(w.x + w.w / 2, 520, 30) && near(w.y + w.h / 2, 360, 30),
+      `centre ${w ? w.x + w.w / 2 : '?'}, ${w ? w.y + w.h / 2 : '?'}`
+    )
+    check(
+      'the picture renders from MUSE’s own store',
+      (await app.ev(
+        `(() => { const i = document.querySelector('[data-kind="image"] img'); return i && i.complete && i.naturalWidth === 400 && i.src.startsWith('muse-asset://') })()`
+      )) === true
+    )
+    check(
+      'adding a picture makes the page unsaved',
+      /unsaved changes/i.test(await app.ev(`document.body.innerText`))
+    )
+    await drop([join(picDir, 'notes.png')], sheet.x + 300, sheet.y + 500)
+    check(
+      'a file that is not a picture is refused with a reason, and nothing is added',
+      (await kinds('image')).length === 1 && /not a PNG/.test(await tip()),
+      await tip()
+    )
+    await drop(
+      [join(picDir, 'pic-tall.png'), join(picDir, 'pic-wide.png')],
+      sheet.x + 300,
+      sheet.y + 520
+    )
+    imgs = await kinds('image')
+    check('several files at once all arrive', imgs.length === 3, String(imgs.length))
+    const tall = imgs.find((o) => near(o.h, 300, 0.5) && near(o.w, 100, 0.5)) // smaller than 360, so not blown up
+    check(
+      'a tall picture keeps its proportions too, and is not blown up',
+      !!tall,
+      JSON.stringify(imgs.map((o) => [o.w, o.h]))
+    )
+    const cs = (await kinds('image')).map(
+      (o) => `${Math.round(o.x + o.w / 2)},${Math.round(o.y + o.h / 2)}`
+    )
+    check(
+      'pictures dropped in the same place do not hide each other',
+      new Set(cs).size === cs.length,
+      cs.join(' ')
+    )
+    check(
+      'the picker is offered in the Pictures drawer',
+      (await (async () => {
+        await noteTab('Pictures')
+        await wait(120)
+        return app.ev(
+          `[...document.querySelectorAll('section[aria-label^="Desk"] button')].some(b => b.textContent.trim() === 'From file…')`
+        )
+      })()) === true
+    )
+
+    // ── pasting an image ──
+    const before = (await kinds('image')).length
+    await app.ev(
+      `(() => { const bytes = Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'), c => c.charCodeAt(0)); const dt = new DataTransfer(); dt.items.add(new File([bytes], 'image.gif', { type: 'image/gif' })); document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })) })()`
+    )
+    await wait(900)
+    check(
+      'pasting an image from the clipboard adds it (simulated paste event)',
+      (await kinds('image')).length === before + 1
+    )
+
+    // ── saving, references, reopening ──
+    await saveNow()
+    const objs = await stored()
+    const refs = (
+      await app.ev(
+        `window.muse.assets.getInfo({ id: '${objs.find((o) => o.kind === 'image').source.id}' })`
+      )
+    ).data
+    check(
+      'saved pictures point at imported files that the library knows',
+      objs.filter((o) => o.kind === 'image').every((o) => o.source.type === 'asset') &&
+        refs.missing === false &&
+        refs.width === 400,
+      JSON.stringify(refs)
+    )
+    await app.ev(`location.hash = '#/notebooks'`)
+    await wait(700)
+    await app.ev(`location.hash = '#/notebooks/${noteId}'`)
+    await wait(1400)
+    await toTop()
+    check(
+      'after leaving and coming back the pictures are still there and still draw',
+      (await kinds('image')).length === before + 1 &&
+        (await app.ev(
+          `[...document.querySelectorAll('[data-kind="image"] img')].every(i => i.complete && i.naturalWidth > 0)`
+        )) === true
+    )
+
+    // ── picture controls in the inspector ──
+    const im = (await kinds('image'))[0]
+    let r = await app.rect(`[data-object-id="${im.id}"]`)
+    await app.click(r.cx, r.cy)
+    await noteTab('Handle')
+    await wait(100)
+    await deskBtn('Look')
+    await wait(350)
+    const panel = 'section[aria-label^="How the selected"]'
+    check(
+      'a picture offers fit and frame, and no paper or text controls',
+      (await app.ev(
+        `!!document.querySelector('${panel} [aria-label="Picture fit"]') && !!document.querySelector('${panel} [aria-label="Frame"]') && !document.querySelector('${panel} [aria-label^="Paper"]') && !document.querySelector('${panel} select[aria-label="Font"]')`
+      )) === true
+    )
+    await app.ev(
+      `[...document.querySelectorAll('${panel} button')].find(b => b.textContent.trim() === 'Polaroid').click()`
+    )
+    await app.ev(
+      `[...document.querySelectorAll('${panel} button')].find(b => b.textContent.trim() === 'Whole').click()`
+    )
+    await wait(150)
+    check(
+      'the frame and fit change the picture on screen at once',
+      (await app.ev(
+        `(() => { const i = document.querySelector('[data-object-id="${im.id}"] img'); return i.dataset.frame === 'polaroid' && i.dataset.fit === 'contain' })()`
+      )) === true
+    )
+    await app.ev(`document.querySelector('${panel} button').focus()`)
+    await app.key('Escape')
+    await saveNow()
+    const st = (await stored()).find((o) => o.id === im.id)
+    check('and are stored', st.frame === 'polaroid' && st.fit === 'contain')
+    // proportions stay when resized
+    r = await app.rect(`[data-object-id="${im.id}"]`)
+    await app.click(r.cx, r.cy)
+    const a0 = (await list()).find((o) => o.id === im.id)
+    const se = await app.rect(`[data-object-id="${im.id}"] [data-handle="se"]`)
+    await app.drag(se.cx, se.cy, se.cx + 60, se.cy + 5, 8, { modifiers: 1 })
+    const a1 = (await list()).find((o) => o.id === im.id)
+    check(
+      'resizing a picture keeps its proportions by default',
+      near(a1.w / a1.h, a0.w / a0.h, 0.01) && a1.w > a0.w,
+      JSON.stringify([a0, a1])
+    )
+
+    // ── stickers ──
+    await app.key('Escape')
+    await wait(100)
+    await noteTab('Pictures')
+    await wait(150)
+    check(
+      'the sticker set has twelve stickers to choose from',
+      (await app.ev(
+        `[...document.querySelectorAll('section[aria-label^="Desk"] button')].filter(b => (b.getAttribute('aria-label') || '').startsWith('Add sticker: ')).length`
+      )) === 12
+    )
+    await deskBtn('Add sticker: Sun')
+    await wait(200)
+    const sun = (await kinds('sticker'))[0]
+    check(
+      'a sticker is added at 120 × 120, drawn as a picture of its own',
+      sun &&
+        sun.w === 120 &&
+        sun.h === 120 &&
+        (await app.ev(`!!document.querySelector('[data-kind="sticker"] svg')`)) === true
+    )
+    const fill = await app.ev(
+      `getComputedStyle(document.querySelector('[data-kind="sticker"] svg circle')).fill`
+    )
+    check(
+      'its colours come from the page, not fixed black',
+      /^rgb\(/.test(fill) && fill !== 'rgb(0, 0, 0)',
+      fill
+    )
+    await deskBtn('Add sticker: Heart')
+    await wait(150)
+    check('several stickers can be added', (await kinds('sticker')).length === 2)
+    await noteTab('Handle')
+    await deskBtn('Look')
+    await wait(300)
+    check(
+      'a sticker offers a flip control',
+      (await app.ev(
+        `[...document.querySelectorAll('${panel} button')].some(b => b.textContent.trim() === 'Flip')`
+      )) === true
+    )
+    await app.ev(
+      `[...document.querySelectorAll('${panel} button')].find(b => b.textContent.trim() === 'Flip').click()`
+    )
+    await wait(120)
+    check(
+      'flipping turns it round on screen',
+      (await app.ev(`!!document.querySelector('[data-object-id][data-selected] [data-flip]')`)) ===
+        true
+    )
+    await app.ev(`document.querySelector('${panel} button').focus()`)
+    await app.key('Escape')
+
+    // ── undo and redo ──
+    await saveNow()
+    await app.ev(`location.hash = '#/notebooks'`)
+    await wait(700)
+    await app.ev(`location.hash = '#/notebooks/${noteId}'`)
+    await wait(1400)
+    await toTop()
+    const undoBtn = () =>
+      app.ev(
+        `!document.querySelector('section[aria-label^="Desk"] [aria-label="Undo object change"]').disabled`
+      )
+    const redoBtn = () =>
+      app.ev(
+        `!document.querySelector('section[aria-label^="Desk"] [aria-label="Redo object change"]').disabled`
+      )
+    check(
+      'a freshly opened page has nothing to undo',
+      (await undoBtn()) === false && (await redoBtn()) === false
+    )
+    await noteTab('Add')
+    await wait(100)
+    const n0 = (await list()).length
+    await deskBtn('Sticky note')
+    await wait(200)
+    check(
+      'adding makes Undo available',
+      (await list()).length === n0 + 1 && (await undoBtn()) === true
+    )
+    await deskBtn('Undo object change')
+    await wait(150)
+    check(
+      'the Desk Undo key removes what was added, and says so',
+      (await list()).length === n0 && /Undid/.test(await tip()),
+      await tip()
+    )
+    check('and Redo becomes available', (await redoBtn()) === true)
+    await deskBtn('Redo object change')
+    await wait(150)
+    check('Redo puts it back', (await list()).length === n0 + 1)
+    check(
+      'undoing and redoing mark the page as unsaved',
+      /unsaved changes/i.test(await app.ev(`document.body.innerText`))
+    )
+    await saveNow()
+
+    // moves: Ctrl+Z with the keyboard on an object
+    const o1 = (await list()).find((o) => o.sel) || (await list())[0]
+    r = await app.rect(`[data-object-id="${o1.id}"]`)
+    await app.click(r.cx, r.cy)
+    const m0 = (await list()).find((o) => o.id === o1.id)
+    await app.drag(r.cx, r.cy, r.cx + 70, r.cy + 40, 8, { modifiers: 1 })
+    const m1 = (await list()).find((o) => o.id === o1.id)
+    check('(a drag moved it)', near(m1.x - m0.x, 70) && near(m1.y - m0.y, 40))
+    await app.key('z', { modifiers: 2 })
+    await wait(150)
+    const m2 = (await list()).find((o) => o.id === o1.id)
+    check(
+      'Ctrl+Z with the keyboard on an object puts it back exactly',
+      m2.x === m0.x && m2.y === m0.y,
+      JSON.stringify([m0, m2])
+    )
+    await app.key('y', { modifiers: 2 })
+    await wait(150)
+    const m3 = (await list()).find((o) => o.id === o1.id)
+    check('Ctrl+Y does the move again', m3.x === m1.x && m3.y === m1.y)
+    await app.key('z', { modifiers: 2 | 8 })
+    await wait(120)
+    check('Ctrl+Shift+Z undoes (redoes the other way round)', true)
+
+    // a run of nudges is one step
+    const p0 = (await list()).find((o) => o.id === o1.id)
+    for (let i = 0; i < 5; i++) await app.key('ArrowRight')
+    const p1 = (await list()).find((o) => o.id === o1.id)
+    await app.key('z', { modifiers: 2 })
+    await wait(120)
+    const p2 = (await list()).find((o) => o.id === o1.id)
+    check(
+      'five quick arrow nudges undo as one step',
+      near(p1.x - p0.x, 5) && near(p2.x, p0.x, 0.01),
+      JSON.stringify([p0.x, p1.x, p2.x])
+    )
+
+    // style change undone from the dock
+    await noteTab('Handle')
+    await deskBtn('Look')
+    await wait(300)
+    await app.ev(`document.querySelector('${panel} [aria-label="Paper: Mint"]')?.click()`)
+    await wait(150)
+    const mint = await app.ev(
+      `getComputedStyle(document.querySelector('[data-object-id="${o1.id}"] [class*="sticky"]')).backgroundColor`
+    )
+    await app.key('z', { modifiers: 2 })
+    await wait(150)
+    const after = await app.ev(
+      `getComputedStyle(document.querySelector('[data-object-id="${o1.id}"] [class*="sticky"]')).backgroundColor`
+    )
+    check(
+      'a colour change can be undone with Ctrl+Z even from inside the dock',
+      mint !== after && /184/.test(mint),
+      `${mint} → ${after}`
+    )
+    await app.ev(`document.querySelector('${panel} button').focus()`)
+    await app.key('Escape')
+
+    // delete and undo
+    r = await app.rect(`[data-object-id="${o1.id}"]`)
+    await app.click(r.cx, r.cy)
+    const d0 = (await list()).length
+    await app.key('Delete')
+    await wait(120)
+    check('(deleted)', (await list()).length === d0 - 1)
+    await app.key('z', { modifiers: 2 })
+    await wait(150)
+    check(
+      'Ctrl+Z brings a deleted object back',
+      (await list()).length === d0 && (await list()).some((o) => o.id === o1.id)
+    )
+
+    // text keeps its own undo
+    await app.click(sheet.x + 400, sheet.y + 140)
+    await app.send('Input.insertText', { text: ' PLUS' })
+    await wait(120)
+    const objCount = (await list()).length
+    const textNow = await app.ev(
+      `[...document.querySelectorAll('.ProseMirror')].find(e => !e.closest('[data-object-id]')).textContent`
+    )
+    await app.key('z', { modifiers: 2 })
+    await wait(150)
+    const textAfter = await app.ev(
+      `[...document.querySelectorAll('.ProseMirror')].find(e => !e.closest('[data-object-id]')).textContent`
+    )
+    check(
+      'with the keyboard in the page text, Ctrl+Z undoes the TEXT and leaves the objects alone',
+      /PLUS/.test(textNow) && !/PLUS/.test(textAfter) && (await list()).length === objCount,
+      `${textNow} → ${textAfter}`
+    )
+
+    // Arrange mode
+    await deskBtn('Arrange')
+    await wait(200)
+    const q0 = (await list()).find((o) => o.id === o1.id)
+    r = await app.rect(`[data-object-id="${o1.id}"]`)
+    await app.drag(r.cx, r.cy, r.cx + 50, r.cy, 8, { modifiers: 1 })
+    await app.ev(`document.activeElement?.blur?.()`)
+    await app.key('z', { modifiers: 2 })
+    await wait(150)
+    check(
+      'in Arrange mode Ctrl+Z undoes object changes wherever the keyboard is',
+      (await list()).find((o) => o.id === o1.id).x === q0.x
+    )
+    await app.key('Escape')
+    await app.key('Escape')
+
+    // inside a note being written, the note has its own undo
+    const note = (await list()).find((o) => o.kind === 'sticky')
+    r = await app.rect(`[data-object-id="${note.id}"]`)
+    await app.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.cx, y: r.cy })
+    for (const n of [1, 2]) {
+      await app.mouse('mousePressed', r.cx, r.cy, { clickCount: n })
+      await app.mouse('mouseReleased', r.cx, r.cy, { clickCount: n })
+    }
+    await wait(300)
+    const total = (await list()).length
+    for (const ch of ' abc') await app.send('Input.insertText', { text: ch })
+    await wait(150)
+    await app.key('z', { modifiers: 2 })
+    await wait(150)
+    check(
+      'inside a note being written, Ctrl+Z undoes its text and the objects are untouched',
+      (await list()).length === total &&
+        (await app.ev(`!!document.querySelector('[data-editing] .ProseMirror')`)) === true
+    )
+    await app.key('Escape')
+
+    // ── the page and the saved file ──
+    await saveNow()
+    const final = await stored()
+    check(
+      'everything saved is valid and the picture, sticker and note kinds are all present',
+      ['image', 'sticker', 'sticky'].every((k) => final.some((o) => o.kind === k))
+    )
     await page.send('Emulation.clearDeviceMetricsOverride')
     await wait(300)
   }

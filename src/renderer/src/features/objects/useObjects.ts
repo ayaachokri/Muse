@@ -21,15 +21,25 @@ import {
   setLayerSelected,
   setLocked,
   setOpacitySelected,
+  setImageSelected,
   setStyleSelected,
   setTextOf,
   transformSelected,
   type NewObjectSpec,
   type SelectionOp,
   type StackMove,
+  type ImagePatch,
   type StylePatch,
   type ObjectsState
 } from './objectsState'
+import {
+  emptyHistory,
+  record,
+  redo as redoStep,
+  undo as undoStep,
+  type History,
+  type Step
+} from './objectsHistory'
 import type { AlignMode, Box, DistributeAxis, Point } from './transform'
 
 export interface ObjectsApi {
@@ -60,6 +70,8 @@ export interface ObjectsApi {
   /** Change how the selection looks (null takes a setting away). */
   setStyle(patch: StylePatch): void
   setOpacity(opacity: number): void
+  /** Fit, frame and flip for pictures and stickers in the selection. */
+  setImage(patch: ImagePatch): void
   distribute(axis: DistributeAxis): void
   /** Replace the position, size and rotation of some objects in one step. */
   setBoxes(updates: ReadonlyMap<string, Box>): void
@@ -68,6 +80,11 @@ export interface ObjectsApi {
   clearSelection(): void
   /** Put a freshly loaded list in place. Not an edit. */
   adopt(objects: readonly SceneObject[]): void
+  canUndo: boolean
+  canRedo: boolean
+  /** Undo or redo the last change to the objects. Each returns a sentence to announce. */
+  undo(): string
+  redo(): string
 }
 
 /**
@@ -78,15 +95,55 @@ export function useObjects(initial: readonly SceneObject[], onEdited: () => void
   const [state, setState] = useState<ObjectsState>(() => emptyObjects(initial))
   // The instant truth that save logic and event handlers read, like the editor's other refs.
   const ref = useRef<ObjectsState>(state)
+  // Undo and redo for the objects only: the page's text has its own history.
+  const history = useRef<History>(emptyHistory())
+  const [can, setCan] = useState({ undo: false, redo: false })
 
+  /** `key` names a kind of change, so a quick run of the same kind undoes as one step. */
   const commit = useCallback(
-    (next: ObjectsState, isEdit: boolean) => {
+    (next: ObjectsState, isEdit: boolean, key: string | null = null) => {
       if (next === ref.current) return
+      if (isEdit) {
+        history.current = record(history.current, ref.current.objects, key, Date.now())
+        setCan({ undo: true, redo: false })
+      }
       ref.current = next
       setState(next)
       if (isEdit) onEdited()
     },
     [onEdited]
+  )
+
+  const stepTo = useCallback(
+    (step: Step | null, none: string, done: string): string => {
+      if (!step) return none
+      history.current = step.history
+      const here = new Set(step.objects.map((o) => o.id))
+      const next: ObjectsState = {
+        objects: step.objects,
+        selected: ref.current.selected.filter((id) => here.has(id))
+      }
+      ref.current = next
+      setState(next)
+      setCan({ undo: step.history.past.length > 0, redo: step.history.future.length > 0 })
+      onEdited()
+      return done
+    },
+    [onEdited]
+  )
+  const undo = useCallback(
+    () =>
+      stepTo(
+        undoStep(history.current, ref.current.objects),
+        'Nothing to undo',
+        'Undid the last change'
+      ),
+    [stepTo]
+  )
+  const redo = useCallback(
+    () =>
+      stepTo(redoStep(history.current, ref.current.objects), 'Nothing to redo', 'Redid the change'),
+    [stepTo]
   )
 
   const add = useCallback(
@@ -107,7 +164,8 @@ export function useObjects(initial: readonly SceneObject[], onEdited: () => void
     [commit]
   )
   const moveBy = useCallback(
-    (ids: readonly string[], delta: Point) => commit(moveObjects(ref.current, ids, delta), true),
+    (ids: readonly string[], delta: Point) =>
+      commit(moveObjects(ref.current, ids, delta), true, 'move'),
     [commit]
   )
   const selectOne = useCallback(
@@ -125,15 +183,24 @@ export function useObjects(initial: readonly SceneObject[], onEdited: () => void
     [commit]
   )
   const setText = useCallback(
-    (id: string, doc: NoteDoc) => commit(setTextOf(ref.current, id, doc), true),
+    (id: string, doc: NoteDoc) => commit(setTextOf(ref.current, id, doc), true, `text:${id}`),
     [commit]
   )
   const setStyle = useCallback(
-    (patch: StylePatch) => commit(setStyleSelected(ref.current, patch), true),
+    (patch: StylePatch) =>
+      commit(
+        setStyleSelected(ref.current, patch),
+        true,
+        `style:${Object.keys(patch).sort().join(',')}`
+      ),
     [commit]
   )
   const setOpacity = useCallback(
-    (v: number) => commit(setOpacitySelected(ref.current, v), true),
+    (v: number) => commit(setOpacitySelected(ref.current, v), true, 'opacity'),
+    [commit]
+  )
+  const setImage = useCallback(
+    (patch: ImagePatch) => commit(setImageSelected(ref.current, patch), true, 'image'),
     [commit]
   )
   const lock = useCallback((v: boolean) => commit(setLocked(ref.current, v), true), [commit])
@@ -162,7 +229,7 @@ export function useObjects(initial: readonly SceneObject[], onEdited: () => void
       const before = ref.current
       const next = transformSelected(before, op)
       if (next === before) return 'No change'
-      commit(next, true)
+      commit(next, true, `keys:${op.type}`)
       const moved = next.objects.filter((o) => next.selected.includes(o.id) && !o.locked)
       const only = moved.length === 1 ? moved[0] : undefined
       if (only) {
@@ -176,7 +243,11 @@ export function useObjects(initial: readonly SceneObject[], onEdited: () => void
   )
   const clear = useCallback(() => commit(clearSelection(ref.current), false), [commit])
   const adopt = useCallback(
-    (objects: readonly SceneObject[]) => commit(replaceObjects(objects), false),
+    (objects: readonly SceneObject[]) => {
+      history.current = emptyHistory()
+      setCan({ undo: false, redo: false })
+      commit(replaceObjects(objects), false)
+    },
     [commit]
   )
 
@@ -196,9 +267,14 @@ export function useObjects(initial: readonly SceneObject[], onEdited: () => void
     reorder,
     align,
     distribute,
+    canUndo: can.undo,
+    canRedo: can.redo,
+    undo,
+    redo,
     setText,
     setStyle,
     setOpacity,
+    setImage,
     setBoxes: setBoxesCb,
     transform,
     clearSelection: clear,
