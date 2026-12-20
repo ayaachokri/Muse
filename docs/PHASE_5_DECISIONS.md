@@ -113,7 +113,7 @@ Code: `ObjectLayer.tsx` (gestures), `useMarquee.ts`, handle styles in `ObjectLay
 Code: `objectsState.ts` (lock, layer, stacking order, align, distribute), `transform.ts` (`snapMove`, `alignBoxes`, `distributeBoxes`), `ObjectLayer.tsx` (snapping, guides, keys), `DeskTray.tsx`, and `NoteEditor.tsx` (Arrange mode).
 
 - **Behind or in front of the text.** Each object has a layer. In ordinary writing mode only objects in front can be handled, and a click on text that happens to sit over an object behind it puts the caret in the text and does not select the object (checked with real clicks). The tray's Layer keys move the selection between the layers; it lands on top of its new layer.
-- **Arrange mode** is an explicit switch in the Desk bar. While it is on the text and the title are read-only, the writing is dimmed to half strength and the page gets a dashed outline, so there is no doubt which mode you are in. Objects behind the text become reachable, a plain drag across the page makes the marquee (no Alt needed), and Ctrl+A selects both layers. **Esc lets go of the selection; a second Esc leaves the mode** and puts the caret back in the text. The Handle drawer opens by itself.
+- **Arrange mode** is an explicit switch in the Desk bar. While it is on the text and the title are read-only, the writing is dimmed to 65% (see 5i) and the page gets a dashed outline, so there is no doubt which mode you are in. Objects behind the text become reachable, a plain drag across the page makes the marquee (no Alt needed), and Ctrl+A selects both layers. **Esc lets go of the selection; a second Esc leaves the mode** and puts the caret back in the text. The Handle drawer opens by itself.
 - **Stacking order** is the array order within a layer. Bring to front, forward, backward and to back work from the tray and from the keys `]`, `[`, Shift+`]`, Shift+`[`. A selected block moves together and keeps its order; moves stay within the layer, so something behind the text can never jump in front of it. A locked object can still be reordered.
 - **Lock** (button or Ctrl+L). A locked object can be selected but not moved, resized, turned, removed, lined up or moved between layers, and it shows a small padlock. Unlock first.
 - **Snapping** while dragging: the left, middle and right of what you are moving meet the page's left edge, middle and right edge and the top of the page, and the edges and middles of other objects (as turned). The pull is 6 screen pixels at every zoom. Thin guide lines in the aesthetic's accent colour show what lined up. **Hold Alt to turn it off for one drag**; the Snap switch turns it off altogether. Arrow-key nudges are never snapped.
@@ -128,7 +128,7 @@ Code: `objectsState.ts` (lock, layer, stacking order, align, distribute), `trans
 
 - Objects snap to every other object, including ones far away or behind the text. The bottom of the page is not a snap target (a page has no fixed height).
 - Arrange mode is not remembered between visits.
-- The dimmed writing in Arrange mode (50%) is deliberate and is not meant to be read for long; its contrast was not measured.
+- The dimmed writing in Arrange mode is deliberate. (Its contrast was measured in 5i and the dimming raised from 50% to 65%.)
 - No undo yet (5h).
 
 ## 5g — writing in notes, and the objects inspector (done)
@@ -191,6 +191,18 @@ Code: `usePictures.ts`, `stickers.tsx`, `objectsHistory.ts`, plus `newObject` / 
 - Dropping a folder, or a type MUSE does not read (SVG, BMP), is refused with a reason. A picture whose file goes missing shows a placeholder.
 - Pictures are shown at full size; thumbnails (and the 200-object stress test) are 5i.
 
+## 5i — remembered view, performance, accessibility (done)
+
+- **Zoom and Arrange mode are remembered for each page** (your choice: both). A page reopens at the zoom it was left at, and in Arrange mode if it was left in it. The view is kept in the app's settings as one small map of page id to `{zoom, arrange}`: validated strictly on write, read forgivingly, capped at 200 pages with the least recently viewed forgotten first, and a page back at 100% and not arranged is removed. **It is view state, not page state: it never makes a page unsaved and never changes its revision.** The saved view loads together with the page, so it opens already at its zoom with no flash at 100%.
+- **A page reopened in Arrange mode** shows everything Arrange mode shows (outline, pressed key, read-only text) and says "Arrange mode is on · Esc to go back to writing" for nine seconds. Esc leaves it at once. This is the safeguard for the one real risk of remembering the mode: a page that opens with locked text.
+- **A bug introduced in 5f, fixed here:** switching Arrange mode on marked the page "unsaved", because TipTap announces an update whenever editability changes unless told not to. MUSE now always tells it not to, and a test pins both behaviours.
+- **Performance, measured** in this sandbox on a page of 200 mixed objects against a page of one. The sandbox has **no GPU, so only the comparison means anything**, and none of it has been measured on your PC. Opening the page, selecting, typing in the page text, adding a note and undoing cost the same on both pages (ratio 1.00); the JS heap was the same (14 MB); dragging one of 200 objects changes only that object. Two findings: a drag wrote about nine redundant DOM attributes per pointer move (283 changes for 30 moves on both pages), now only what changed (35); and **zooming costs about twice as much with 200 objects** because zoom restyles every object. Two standard layout-containment tricks made no measurable difference, so zoom was left alone.
+- **Thumbnails were not built:** nothing measured needed them, and large photographs were not stress-tested. `decoding="async"` was added to pictures as a safe measure, with no measured benefit claimed.
+- **The Arrange dimming was measured and corrected.** Across all 14 aesthetics, 50% dimming fell below 3:1 contrast on ten of them (lowest 2.3:1, on kawaii). At 65% every aesthetic is 3.2:1 or better. It is now 65%.
+- **Accessibility pass.** An axe-core sweep of eleven Phase 5 states (all object kinds, every Desk drawer, an object with handles, a group outline, a locked object, the Objects pane, a note being written, Arrange mode, in Paper and Ink) found nothing new. Only the older findings remain (toolbar "Heading 1" names, the 14 spine names, no level-one heading), which belong to the Phase 7 pass.
+
+**Known limits:** zoom is the one operation that grows with the number of objects; pictures are not thumbnailed; all timings are sandbox timings.
+
 ## Planned limits and open points
 
 - **Multi-select (proposal, to confirm in 5e):** move, rotate about the group's centre, and uniform scale. No non-uniform group scaling when members have different rotations, because it would shear them.
@@ -210,4 +222,4 @@ Code: `usePictures.ts`, `stickers.tsx`, `objectsHistory.ts`, plus `newObject` / 
 | 5f   | Layering (above/below text), Arrange mode, lock, align, snapping, keyboard equivalents (done)                           |
 | 5g   | Sticky and text-box editing, object inspector in the appearance dock, `object.sticky.shadow` decision (done)            |
 | 5h   | Image and sticker insertion, starter sticker set, object undo/redo (done)                                               |
-| 5i   | Persistence checks, 200-object performance, accessibility, smoke checks, Phase 5 report                                 |
+| 5i   | Persistence checks, 200-object performance, accessibility, smoke checks, Phase 5 report (done)                          |

@@ -4,6 +4,7 @@ import { Selection } from '@tiptap/pm/state'
 import { Link, useBlocker, useNavigate } from 'react-router'
 import { countWords, type NoteDoc } from '@shared/model/noteDoc'
 import type { Note } from '@shared/model/notes'
+import type { PageView } from '@shared/model/viewState'
 import { isAllowedExternalUrl } from '@shared/security'
 import { Button, Dialog, IconButton } from '../../design-system'
 import { ConfirmDelete } from '../notebooks/ConfirmDelete'
@@ -30,6 +31,7 @@ import { ObjectsPanel } from '../objects/ObjectsPanel'
 import type { NewObjectSpec } from '../objects/objectsState'
 import { pageHeightFor } from '../objects/transform'
 import { useMarquee } from '../objects/useMarquee'
+import { usePersistedView } from './usePersistedView'
 import { usePictures } from '../objects/usePictures'
 import { useObjects } from '../objects/useObjects'
 import { useWindowCloseGuard } from './useWindowCloseGuard'
@@ -45,7 +47,16 @@ const BRIDGE_DOWN = { code: 'INTERNAL', message: 'Could not reach MUSE’s stora
  * Saving is always the person's decision (Ctrl+S or the Save key) except when leaving the page,
  * where MUSE saves first and stays put if that fails. Timed autosave is Phase 6.
  */
-export function NoteEditor({ note, startFocused }: { note: Note; startFocused: boolean }) {
+export function NoteEditor({
+  note,
+  startFocused,
+  initialView
+}: {
+  note: Note
+  startFocused: boolean
+  /** Zoom and Arrange mode as the page was last left. */
+  initialView: PageView
+}) {
   const [session, setSession] = useState(() => initialSession(note.revision, note.updatedAt))
   // The refs below are the source of truth for save logic: they change the instant something
   // happens, while React state only catches up on the next render.
@@ -77,24 +88,31 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
   const markEdited = useCallback(() => apply({ type: 'edited' }), [apply])
   const objects = useObjects(note.objects, markEdited)
   const objectsRef = objects.objectsRef
-  const [zoom, setZoom] = useState(1)
+  const [zoom, setZoom] = useState(initialView.zoom)
   const [deskOpen, setDeskOpen] = useState(true)
   // Arrange mode: the text is read-only so objects, behind it as well as in front, can be handled.
-  const [arrange, setArrange] = useState(false)
+  const [arrange, setArrange] = useState(initialView.arrange)
   const [snap, setSnap] = useState(true)
   const sheetRef = useRef<HTMLElement>(null)
   // The sticky note or text box whose words are being written in place, if any.
   const [editingId, setEditingId] = useState<string | null>(null)
   const startEditing = useCallback((id: string) => setEditingId(id), [])
   // A short message in the Desk bar: an undo, or why a picture could not be added.
-  const [notice, setNotice] = useState<string | null>(null)
+  // A page left in Arrange mode reopens in it. Say so, so locked text is never a surprise.
+  const [notice, setNotice] = useState<string | null>(
+    initialView.arrange ? 'Arrange mode is on · Esc to go back to writing' : null
+  )
   const noticeTimer = useRef<number | undefined>(undefined)
   const say = useCallback((text: string) => {
     setNotice(text)
     window.clearTimeout(noticeTimer.current)
     noticeTimer.current = window.setTimeout(() => setNotice(null), 6000)
   }, [])
-  useEffect(() => () => window.clearTimeout(noticeTimer.current), [])
+  useEffect(() => {
+    if (initialView.arrange) noticeTimer.current = window.setTimeout(() => setNotice(null), 9000)
+    return () => window.clearTimeout(noticeTimer.current)
+  }, [initialView.arrange])
+  usePersistedView(note.id, zoom, arrange)
   const stopEditing = useCallback((id: string, reason: 'escape' | 'blur') => {
     setEditingId((current) => (current === id ? null : current))
     // After Esc the keyboard stays with the note, so Enter can start writing again.
@@ -372,13 +390,18 @@ export function NoteEditor({ note, startFocused }: { note: Note; startFocused: b
   const enterArrange = useCallback(() => {
     clearSelection()
     setArrange(true)
-    editor.setEditable(false)
+    editor.setEditable(false, false)
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   }, [clearSelection, editor])
+  // A page that reopens in Arrange mode has read-only text until Esc, like one that was switched on.
+  // (false: changing editability is not an edit, so it must not make the page "unsaved".)
+  useEffect(() => {
+    editor.setEditable(!arrange, false)
+  }, [editor, arrange])
   const exitArrange = useCallback(() => {
     clearSelection()
     setArrange(false)
-    editor.setEditable(true)
+    editor.setEditable(true, false)
     editor.commands.focus()
   }, [clearSelection, editor])
   // Ctrl+Z and Ctrl+Y undo the OBJECTS when the keyboard is on an object, on the page, or in

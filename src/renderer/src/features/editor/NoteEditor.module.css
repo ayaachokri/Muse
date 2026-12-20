@@ -134,9 +134,11 @@
 }
 
 /* Arrange mode: the writing steps back so the objects, behind it too, can be handled. */
+/* 65%, not 50%: measured across all 14 aesthetics, half strength fell below 3:1 contrast on ten of
+   them; at 65% every aesthetic stays at 3.2:1 or better and the writing still clearly steps back. */
 .sheet[data-arrange] > :not([data-layer]) {
   pointer-events: none;
-  opacity: 0.5;
+  opacity: 0.65;
   transition: opacity var(--ui-dur-fast) var(--ui-ease-out);
 }
 .sheet[data-arrange] {

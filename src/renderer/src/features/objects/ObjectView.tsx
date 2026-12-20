@@ -125,6 +125,7 @@ function Face({ o, editing, onText, onDone }: FaceProps): ReactElement {
           data-flip={o.kind === 'sticker' && o.flipX ? 'true' : undefined}
           src={`muse-asset://${o.source.id}`}
           alt=""
+          decoding="async"
           draggable={false}
           onError={() => setBroken(true)}
         />

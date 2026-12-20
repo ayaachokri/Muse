@@ -233,8 +233,11 @@ export function ObjectLayer({
     const place = (selector: string, values: readonly number[], prop: 'left' | 'top'): void => {
       root.querySelectorAll<HTMLElement>(selector).forEach((el, i) => {
         const v = values[i]
-        el.hidden = v === undefined
-        if (v !== undefined) el.style[prop] = `${v}px`
+        // Write only what changed: this runs on every pointer move, and a write that changes
+        // nothing is still a DOM mutation.
+        const hide = v === undefined
+        if (el.hidden !== hide) el.hidden = hide
+        if (v !== undefined && el.style[prop] !== `${v}px`) el.style[prop] = `${v}px`
       })
     }
     place('[data-guide="v"]', xs, 'left')

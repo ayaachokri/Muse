@@ -1,4 +1,12 @@
 import { useCallback } from 'react'
+import type { IpcResult } from '@shared/ipc/result'
+import type { Note } from '@shared/model/notes'
+import {
+  DEFAULT_VIEW,
+  VIEW_PAGES_KEY,
+  parseViewPages,
+  type PageView
+} from '@shared/model/viewState'
 import { useLocation, useParams } from 'react-router'
 import { ButtonLink, EmptyState } from '../../design-system'
 import { useIpc } from '../../lib/useIpc'
@@ -11,11 +19,20 @@ export function EditorPage() {
   const location = useLocation()
   const startFocused = (location.state as { fresh?: boolean } | null)?.fresh === true
 
-  const load = useCallback(() => window.muse.notes.get({ id: noteId }), [noteId])
+  // The page and how it was last viewed arrive together, so it opens already at its saved zoom.
+  const load = useCallback(async (): Promise<IpcResult<{ note: Note; view: PageView }>> => {
+    const [note, saved] = await Promise.all([
+      window.muse.notes.get({ id: noteId }),
+      window.muse.settings.get(VIEW_PAGES_KEY)
+    ])
+    if (!note.ok) return note
+    const view = saved.ok ? parseViewPages(saved.data.value)[noteId] : undefined
+    return { ok: true, data: { note: note.data, view: view ?? DEFAULT_VIEW } }
+  }, [noteId])
   const loaded = useIpc(load)
 
   // While the next page is loading, never show the previous one.
-  const stale = loaded.state === 'done' && loaded.result.ok && loaded.result.data.id !== noteId
+  const stale = loaded.state === 'done' && loaded.result.ok && loaded.result.data.note.id !== noteId
   if (loaded.state === 'loading' || stale) {
     return (
       <p role="status" style={{ color: 'var(--ui-text-muted)' }}>
@@ -45,6 +62,11 @@ export function EditorPage() {
   }
 
   return (
-    <NoteEditor key={loaded.result.data.id} note={loaded.result.data} startFocused={startFocused} />
+    <NoteEditor
+      key={loaded.result.data.note.id}
+      note={loaded.result.data.note}
+      initialView={loaded.result.data.view}
+      startFocused={startFocused}
+    />
   )
 }
