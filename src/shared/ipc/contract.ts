@@ -26,6 +26,13 @@ import {
   NotesListResponseSchema
 } from '../model/notes'
 import {
+  TrashListResponseSchema,
+  TrashPurgeRequestSchema,
+  TrashPurgeResponseSchema,
+  TrashRestoreRequestSchema,
+  TrashRestoreResponseSchema
+} from '../model/trash'
+import {
   ThemeCreateRequestSchema,
   ThemeDeleteRequestSchema,
   ThemeDeleteResponseSchema,
@@ -89,6 +96,9 @@ export const contract = {
     req: NoteSetFavoriteRequestSchema,
     res: NoteSetFavoriteResponseSchema
   },
+  [Channels.trashList]: { req: z.undefined(), res: TrashListResponseSchema },
+  [Channels.trashRestore]: { req: TrashRestoreRequestSchema, res: TrashRestoreResponseSchema },
+  [Channels.trashPurge]: { req: TrashPurgeRequestSchema, res: TrashPurgeResponseSchema },
   [Channels.themesList]: { req: z.undefined(), res: ThemesListResponseSchema },
   [Channels.themesCreate]: { req: ThemeCreateRequestSchema, res: UserThemeSchema },
   [Channels.themesDelete]: { req: ThemeDeleteRequestSchema, res: ThemeDeleteResponseSchema },

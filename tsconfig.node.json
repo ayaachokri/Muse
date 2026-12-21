@@ -31,6 +31,7 @@
     "src/renderer/src/features/editor/extensions.ts",
     "src/renderer/src/features/editor/linkInput.ts",
     "src/renderer/src/features/editor/sessionReducer.ts",
+    "src/renderer/src/features/editor/useAutosave.ts",
     "src/renderer/src/features/editor/useAppearance.ts",
     "src/renderer/src/features/objects/transform.ts",
     "src/renderer/src/features/objects/objectsState.ts",

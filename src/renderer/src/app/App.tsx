@@ -5,6 +5,7 @@ import { FavoritesPage } from '../features/favorites/FavoritesPage'
 import { HomePage } from '../features/home/HomePage'
 import { NotebooksPage } from '../features/notebooks/NotebooksPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
+import { TrashPage } from '../features/trash/TrashPage'
 import { AppShell } from './AppShell'
 
 // A "data router" (rather than <HashRouter>) is what lets the editor pause a navigation
@@ -17,6 +18,7 @@ const router = createHashRouter([
       { path: 'notebooks', element: <NotebooksPage /> },
       { path: 'notebooks/:noteId', element: <EditorPage /> },
       { path: 'favorites', element: <FavoritesPage /> },
+      { path: 'trash', element: <TrashPage /> },
       { path: 'aesthetics', element: <AestheticsPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: '*', element: <Navigate to="/" replace /> }

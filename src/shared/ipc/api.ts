@@ -29,6 +29,7 @@ import type {
   UserTheme
 } from '../model/userTheme'
 import type { WindowCloseResponseRequest, WindowSetDirtyRequest } from '../model/windowClose'
+import type { TrashListResponse } from '../model/trash'
 import type { IpcResult } from './result'
 
 /** The only surface the renderer can use to reach the outside world: `window.muse`. */
@@ -63,6 +64,12 @@ export interface MuseApi {
     /** Moves the note out of sight (soft delete). The row stays in the database. */
     delete(req: NoteDeleteRequest): Promise<IpcResult<NoteDeleteResponse>>
     setFavorite(req: NoteSetFavoriteRequest): Promise<IpcResult<NoteSetFavoriteResponse>>
+  }
+  trash: {
+    list(): Promise<IpcResult<TrashListResponse>>
+    restore(req: { id: string }): Promise<IpcResult<{ id: string }>>
+    /** Permanent. Only pages already in the Trash are removed. */
+    purge(req: { ids: string[] }): Promise<IpcResult<{ removed: number }>>
   }
   themes: {
     /** Saved presets (newest first) and the built-in aesthetics the person has favorited. */

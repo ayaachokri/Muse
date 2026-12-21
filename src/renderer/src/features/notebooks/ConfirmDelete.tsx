@@ -35,8 +35,8 @@ export function ConfirmDelete({
       }
     >
       <p>
-        It will disappear from your notebook. MUSE has no Trash yet, so there is no way to bring it
-        back from inside the app.
+        It will move to the Trash, where you can restore it with everything on it. Nothing is
+        removed for good until you say so.
       </p>
       {error && (
         <p className={styles.error} role="alert">

@@ -6,6 +6,7 @@ import type { Db } from '../db/connection'
 import { getDbHealth } from '../db/health'
 import { createNote, deleteNote, getNote, listNotes, saveNote, setNoteFavorite } from '../db/notes'
 import { getSetting, setSetting } from '../db/settings'
+import { listTrash, purgeNotes, restoreNote } from '../db/trash'
 import { createTheme, deleteTheme, listThemes, setThemeFavorite } from '../db/themes'
 import { isTrustedSender } from '../security'
 import { applyTitleBarTheme, respondToClose, setWindowDirty } from '../window'
@@ -64,6 +65,10 @@ export function registerIpc(db: Db, assetsDir: string): void {
   handle(Channels.notesSave, (req) => saveNote(db, req))
   handle(Channels.notesDelete, ({ id }) => deleteNote(db, id))
   handle(Channels.notesSetFavorite, ({ id, value }) => setNoteFavorite(db, id, value))
+
+  handle(Channels.trashList, () => ({ notes: listTrash(db) }))
+  handle(Channels.trashRestore, ({ id }) => restoreNote(db, id))
+  handle(Channels.trashPurge, ({ ids }) => purgeNotes(db, ids))
 
   handle(Channels.themesList, () => listThemes(db))
   handle(Channels.themesCreate, (req) => createTheme(db, req))

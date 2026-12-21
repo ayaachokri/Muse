@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Db } from './connection'
+import { keepRecoveryCopy } from './revisions'
 import { IpcException } from '@shared/ipc/result'
 import {
   DEFAULT_NOTE_LAYOUT,
@@ -31,7 +32,7 @@ import {
  * transaction, so the note and its search-index row can never disagree.
  *
  * Deleting is a "soft" delete (deleted_at is set): the row and its text stay in the database,
- * hidden from every list. A Trash view and permanent purge arrive with Phase 6.
+ * hidden from every list. The Trash (trash.ts) restores or permanently removes it.
  */
 
 interface SummaryRow {
@@ -73,7 +74,7 @@ const toSummary = (r: SummaryRow): NoteSummary => {
 const notFound = () => new IpcException('NOT_FOUND', 'That note no longer exists.')
 
 /** Keep the standalone FTS table in step with `notes`. Its rowid is the note's stable `seq`. */
-function reindex(db: Db, seq: number, id: string, title: string, body: string): void {
+export function reindex(db: Db, seq: number, id: string, title: string, body: string): void {
   db.prepare('DELETE FROM notes_fts WHERE rowid = ?').run(seq)
   db.prepare('INSERT INTO notes_fts (rowid, note_id, title, body) VALUES (?, ?, ?, ?)').run(
     seq,
@@ -189,6 +190,8 @@ export function saveNote(db: Db, req: NoteSaveRequest, now: number = Date.now())
   const { plainText, excerpt, wordCount } = summarizeNoteDoc(req.content)
 
   const save = db.transaction((): NoteSaveResult => {
+    keepRecoveryCopy(db, req.id, req.expectedRevision, req.objects !== undefined, now)
+
     // A new width is merged into the stored geometry, so the other fields are kept as they were.
     let layoutJson: string | null = null
     if (req.layout !== undefined) {

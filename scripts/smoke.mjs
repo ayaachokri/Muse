@@ -115,9 +115,9 @@ try {
     )) === true
   )
   check(
-    'window.muse exposes only {app, assets, db, notes, settings, themes, window}',
+    'window.muse exposes only {app, assets, db, notes, settings, themes, trash, window}',
     JSON.stringify(await page.evaluate('Object.keys(window.muse).sort()')) ===
-      '["app","assets","db","notes","settings","themes","window"]'
+      '["app","assets","db","notes","settings","themes","trash","window"]'
   )
   check(
     'custom title bar: the page provides a window-drag strip',
@@ -3431,6 +3431,51 @@ try {
     )
     await page.send('Emulation.clearDeviceMetricsOverride')
     await wait(300)
+  }
+
+  // ── Phase 6: autosave and Trash ──
+  {
+    const ev = (e) => page.evaluate(e)
+    const made = await ev(`window.muse.notes.create({ title: 'Autosave page' })`)
+    const id = made.data.id
+    await ev(`location.hash = '#/notebooks/${id}'`)
+    await sleep(900)
+    await ev(`document.querySelector('[aria-label="Page text"]').focus()`)
+    await page.send('Input.insertText', { text: 'saved by itself' })
+    await sleep(2600)
+    const got = await ev(`window.muse.notes.get({ id: '${id}' })`)
+    check(
+      'autosave: typing is stored without Ctrl+S',
+      JSON.stringify(got.data.content).includes('saved by itself')
+    )
+
+    await ev(`window.muse.notes.delete({ id: '${id}' })`)
+    await ev(`location.hash = '#/trash'`)
+    await sleep(700)
+    const click = async (label) => {
+      await ev(
+        `[...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent.trim()) === ${JSON.stringify(label)})?.click()`
+      )
+      await sleep(500)
+    }
+    const inTrash = () =>
+      ev(`window.muse.trash.list().then((r) => r.data.notes.some((n) => n.id === '${id}'))`)
+    check(
+      'trash: a deleted page is listed',
+      (await ev(`document.body.innerText.includes('Autosave page')`)) === true
+    )
+    await click('Restore Autosave page')
+    const back = await ev(`window.muse.notes.get({ id: '${id}' })`)
+    check('trash: Restore brings the page back', back.ok === true && !(await inTrash()))
+    await ev(`window.muse.notes.delete({ id: '${id}' })`)
+    await ev(`location.hash = '#/'`)
+    await sleep(300)
+    await ev(`location.hash = '#/trash'`)
+    await sleep(700)
+    await click('Delete Autosave page forever')
+    check('trash: deleting forever asks first', await inTrash())
+    await click('Delete forever')
+    check('trash: confirming removes the page', !(await inTrash()))
   }
 
   const popup = await page.evaluate(
