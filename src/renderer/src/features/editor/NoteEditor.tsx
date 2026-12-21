@@ -32,6 +32,7 @@ import type { NewObjectSpec } from '../objects/objectsState'
 import { pageHeightFor } from '../objects/transform'
 import { useMarquee } from '../objects/useMarquee'
 import { usePersistedView } from './usePersistedView'
+import { useAutosave } from './useAutosave'
 import { usePictures } from '../objects/usePictures'
 import { useObjects } from '../objects/useObjects'
 import { useWindowCloseGuard } from './useWindowCloseGuard'
@@ -42,10 +43,10 @@ import themed from './ThemedPage.module.css'
 const BRIDGE_DOWN = { code: 'INTERNAL', message: 'Could not reach MUSE’s storage.' }
 
 /**
- * One open page: title, rich-text body, explicit saving.
+ * One open page: title, rich-text body, saving.
  *
- * Saving is always the person's decision (Ctrl+S or the Save key) except when leaving the page,
- * where MUSE saves first and stays put if that fails. Timed autosave is Phase 6.
+ * The page saves itself shortly after editing pauses, and on Ctrl+S or the Save key. Leaving the
+ * page saves first and stays put if that fails.
  */
 export function NoteEditor({
   note,
@@ -230,7 +231,11 @@ export function NoteEditor({
           savedAt: result.data.updatedAt
         })
         // Show the title exactly as stored (trimmed), unless the person kept typing meanwhile.
-        if (titleRef.current === sentTitle && result.data.title !== sentTitle) {
+        if (
+          document.activeElement !== titleInput.current &&
+          titleRef.current === sentTitle &&
+          result.data.title !== sentTitle
+        ) {
           titleRef.current = result.data.title
           setTitle(result.data.title)
         }
@@ -384,6 +389,14 @@ export function NoteEditor({
   const closeGuard = useWindowCloseGuard({ dirty: isDirty(session), save })
 
   const status = statusOf(session)
+
+  useAutosave({
+    editSeq: session.editSeq,
+    dirty: isDirty(session),
+    paused:
+      status === 'conflict' || deleting !== null || closeGuard.asked || blockerState === 'blocked',
+    save
+  })
 
   // ───────── objects ─────────
   const { clearSelection } = objects
