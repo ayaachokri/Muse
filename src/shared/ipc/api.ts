@@ -36,6 +36,7 @@ import type {
   Library,
   NoteOrganizeRequest
 } from '../model/library'
+import type { SearchRequest, SearchResponse } from '../model/search'
 import type { IpcResult } from './result'
 
 /** The only surface the renderer can use to reach the outside world: `window.muse`. */
@@ -70,6 +71,7 @@ export interface MuseApi {
     /** Moves the note out of sight (soft delete). The row stays in the database. */
     delete(req: NoteDeleteRequest): Promise<IpcResult<NoteDeleteResponse>>
     setFavorite(req: NoteSetFavoriteRequest): Promise<IpcResult<NoteSetFavoriteResponse>>
+    search(req: SearchRequest): Promise<IpcResult<SearchResponse>>
     /** Folder, tags, pin and archive. */
     organize(req: NoteOrganizeRequest): Promise<IpcResult<{ id: string }>>
   }

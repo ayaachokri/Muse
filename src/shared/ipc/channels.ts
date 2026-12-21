@@ -18,6 +18,7 @@ export const Channels = {
   folderCreate: 'library:createFolder',
   folderUpdate: 'library:updateFolder',
   folderDelete: 'library:deleteFolder',
+  notesSearch: 'notes:search',
   trashList: 'trash:list',
   trashRestore: 'trash:restore',
   trashPurge: 'trash:purge',

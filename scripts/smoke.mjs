@@ -186,7 +186,7 @@ try {
   check(
     'db:health → schema migrated, WAL, FK on, FTS ok',
     health?.ok &&
-      health.data.schemaVersion === 2 &&
+      health.data.schemaVersion === 3 &&
       health.data.journalMode === 'wal' &&
       health.data.foreignKeys &&
       health.data.searchIndexOk,
@@ -869,7 +869,7 @@ try {
   check(
     'sidebar → Settings shows live DB, isolation and appearance',
     (await goTo('Settings')) === 'Settings' &&
-      (await bodyHas('OK — schema v2')) &&
+      (await bodyHas('OK — schema v3')) &&
       (await bodyHas('none (sandboxed)')) &&
       (await bodyHas('App theme'))
   )
@@ -3554,6 +3554,40 @@ try {
       (await ev(
         `document.querySelector('main ol li').innerText.toLowerCase().includes('#ink')`
       )) === true
+    )
+  }
+
+  // ── Phase 6d: search ──
+  {
+    const ev = (e) => page.evaluate(e)
+    await ev(`window.muse.notes.create({ title: 'Zephyr findme' })`)
+    await ev(`location.hash = '#/'`)
+    await sleep(300)
+    for (const type of ['keyDown', 'keyUp'])
+      await page.send('Input.dispatchKeyEvent', {
+        type,
+        key: 'f',
+        code: 'KeyF',
+        windowsVirtualKeyCode: 70,
+        modifiers: 2
+      })
+    await sleep(600)
+    check(
+      'search: Ctrl+F opens it with the cursor in the box',
+      (await ev(`document.activeElement?.getAttribute('aria-label')`)) === 'Search your pages'
+    )
+    await page.send('Input.insertText', { text: 'zephyr' })
+    await sleep(800)
+    check(
+      'search: the page is found and the match is marked',
+      (await ev(`document.querySelector('main ul mark')?.textContent`)) === 'Zephyr'
+    )
+    await ev(`document.querySelector('main ul a').click()`)
+    await sleep(900)
+    check(
+      'search: a result opens in the editor',
+      (await ev(`document.querySelector('input[aria-label="Page title"]')?.value`)) ===
+        'Zephyr findme'
     )
   }
 

@@ -3,6 +3,7 @@ import type { Database as Db } from 'better-sqlite3'
 import { copyFileSync, mkdirSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { loadMigrations, runMigrations, type Migration } from './migrate'
+import { ensureSearchIndex } from './searchIndex'
 
 export type { Db }
 
@@ -42,6 +43,7 @@ export function openDatabase(file: string, options: OpenOptions = {}): Db {
         }
       }
     })
+    if (!options.migrations) ensureSearchIndex(db)
     return db
   } catch (err) {
     db.close()

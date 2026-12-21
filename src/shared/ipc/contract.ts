@@ -40,6 +40,7 @@ import {
   LibrarySchema,
   NoteOrganizeRequestSchema
 } from '../model/library'
+import { SearchRequestSchema, SearchResponseSchema } from '../model/search'
 import {
   ThemeCreateRequestSchema,
   ThemeDeleteRequestSchema,
@@ -109,6 +110,7 @@ export const contract = {
   [Channels.folderCreate]: { req: FolderCreateRequestSchema, res: FolderIdSchema },
   [Channels.folderUpdate]: { req: FolderUpdateRequestSchema, res: FolderIdSchema },
   [Channels.folderDelete]: { req: FolderDeleteRequestSchema, res: FolderIdSchema },
+  [Channels.notesSearch]: { req: SearchRequestSchema, res: SearchResponseSchema },
   [Channels.trashList]: { req: z.undefined(), res: TrashListResponseSchema },
   [Channels.trashRestore]: { req: TrashRestoreRequestSchema, res: TrashRestoreResponseSchema },
   [Channels.trashPurge]: { req: TrashPurgeRequestSchema, res: TrashPurgeResponseSchema },

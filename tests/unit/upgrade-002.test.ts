@@ -22,7 +22,7 @@ it('upgrades a version 1 database, keeping its pages and a backup of it', () => 
     const db = openDatabase(file, { backupDir: join(dir, 'backups') })
     expect(listNotes(db).map((n) => [n.title, n.isArchived])).toEqual([['Old page', false]])
     db.close()
-    expect(readdirSync(join(dir, 'backups'))).toEqual(['pre-migration-v1-to-v2.db'])
+    expect(readdirSync(join(dir, 'backups'))).toEqual(['pre-migration-v1-to-v3.db'])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

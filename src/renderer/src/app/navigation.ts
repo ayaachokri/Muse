@@ -12,11 +12,12 @@ export const MAIN_NAV: { heading: string; items: NavItem[] }[] = [
     heading: 'Library',
     items: [
       { to: '/notebooks', label: 'Notebooks', index: '02' },
-      { to: '/favorites', label: 'Favorites', index: '03' },
-      { to: '/trash', label: 'Trash', index: '04' }
+      { to: '/search', label: 'Search', index: '03' },
+      { to: '/favorites', label: 'Favorites', index: '04' },
+      { to: '/trash', label: 'Trash', index: '05' }
     ]
   },
-  { heading: 'Create', items: [{ to: '/aesthetics', label: 'Aesthetics', index: '05' }] }
+  { heading: 'Create', items: [{ to: '/aesthetics', label: 'Aesthetics', index: '06' }] }
 ]
 
-export const SETTINGS_NAV: NavItem = { to: '/settings', label: 'Settings', index: '06' }
+export const SETTINGS_NAV: NavItem = { to: '/settings', label: 'Settings', index: '07' }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Db } from './connection'
 import { keepRecoveryCopy } from './revisions'
+import { reindex } from './searchIndex'
 import { IpcException } from '@shared/ipc/result'
 import {
   DEFAULT_NOTE_LAYOUT,
@@ -85,17 +86,6 @@ const toSummary = (r: SummaryRow): NoteSummary => {
 
 const notFound = () => new IpcException('NOT_FOUND', 'That note no longer exists.')
 
-/** Keep the standalone FTS table in step with `notes`. Its rowid is the note's stable `seq`. */
-export function reindex(db: Db, seq: number, id: string, title: string, body: string): void {
-  db.prepare('DELETE FROM notes_fts WHERE rowid = ?').run(seq)
-  db.prepare('INSERT INTO notes_fts (rowid, note_id, title, body) VALUES (?, ?, ?, ?)').run(
-    seq,
-    id,
-    title,
-    body
-  )
-}
-
 const ORDER = {
   updated: 'updated_at DESC, seq DESC',
   created: 'created_at DESC, seq DESC',
@@ -177,7 +167,7 @@ export function createNote(
         now,
         now
       )
-    reindex(db, Number(info.lastInsertRowid), id, cleanTitle, '')
+    reindex(db, Number(info.lastInsertRowid))
   })
   create()
 
@@ -265,7 +255,7 @@ export function saveNote(db: Db, req: NoteSaveRequest, now: number = Date.now())
     if (req.objects !== undefined) syncAssetRefs(db, req.id, req.objects)
 
     const row = db.prepare('SELECT seq FROM notes WHERE id = ?').get(req.id) as { seq: number }
-    reindex(db, row.seq, req.id, title, plainText)
+    reindex(db, row.seq)
 
     return {
       id: req.id,

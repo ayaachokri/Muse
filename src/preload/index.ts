@@ -38,7 +38,8 @@ const api: MuseApi = {
     save: (req) => ipcRenderer.invoke(Channels.notesSave, req),
     delete: (req) => ipcRenderer.invoke(Channels.notesDelete, req),
     setFavorite: (req) => ipcRenderer.invoke(Channels.notesSetFavorite, req),
-    organize: (req) => ipcRenderer.invoke(Channels.notesOrganize, req)
+    organize: (req) => ipcRenderer.invoke(Channels.notesOrganize, req),
+    search: (req) => ipcRenderer.invoke(Channels.notesSearch, req)
   },
   library: {
     get: () => ipcRenderer.invoke(Channels.libraryGet),

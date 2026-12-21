@@ -6,6 +6,7 @@ import type { Db } from '../db/connection'
 import { getDbHealth } from '../db/health'
 import { createNote, deleteNote, getNote, listNotes, saveNote, setNoteFavorite } from '../db/notes'
 import { createFolder, deleteFolder, getLibrary, organizeNote, updateFolder } from '../db/library'
+import { searchNotes } from '../db/search'
 import { getSetting, setSetting } from '../db/settings'
 import { listTrash, purgeNotes, restoreNote } from '../db/trash'
 import { createTheme, deleteTheme, listThemes, setThemeFavorite } from '../db/themes'
@@ -72,6 +73,7 @@ export function registerIpc(db: Db, assetsDir: string): void {
   handle(Channels.folderCreate, (req) => createFolder(db, req))
   handle(Channels.folderUpdate, (req) => updateFolder(db, req))
   handle(Channels.folderDelete, ({ id }) => deleteFolder(db, id))
+  handle(Channels.notesSearch, (req) => searchNotes(db, req))
   handle(Channels.trashList, () => ({ notes: listTrash(db) }))
   handle(Channels.trashRestore, ({ id }) => restoreNote(db, id))
   handle(Channels.trashPurge, ({ ids }) => purgeNotes(db, ids))

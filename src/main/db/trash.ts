@@ -1,7 +1,7 @@
 import type { TrashedNote } from '@shared/model/trash'
 import { IpcException } from '@shared/ipc/result'
 import type { Db } from './connection'
-import { reindex } from './notes'
+import { reindex } from './searchIndex'
 
 /** Deleted pages: most recently deleted first. */
 export function listTrash(db: Db): TrashedNote[] {
@@ -17,11 +17,11 @@ export function listTrash(db: Db): TrashedNote[] {
 export function restoreNote(db: Db, id: string): { id: string } {
   const restore = db.transaction(() => {
     const row = db
-      .prepare('SELECT seq, title, plain_text FROM notes WHERE id = ? AND deleted_at IS NOT NULL')
-      .get(id) as { seq: number; title: string; plain_text: string } | undefined
+      .prepare('SELECT seq FROM notes WHERE id = ? AND deleted_at IS NOT NULL')
+      .get(id) as { seq: number } | undefined
     if (!row) throw new IpcException('NOT_FOUND', 'That page is no longer in the Trash.')
     db.prepare('UPDATE notes SET deleted_at = NULL WHERE id = ?').run(id)
-    reindex(db, row.seq, id, row.title, row.plain_text)
+    reindex(db, row.seq)
     return { id }
   })
   return restore()
