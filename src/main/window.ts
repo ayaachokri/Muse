@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog } from 'electron'
+import { traceClose } from './trace'
 import { join } from 'node:path'
 import { APP_NAME } from '@shared/constants'
 import { TITLE_BAR_COLORS, TITLE_BAR_HEIGHT } from '@shared/chrome'
@@ -92,6 +93,7 @@ export function createMainWindow(theme: AppTheme): BrowserWindow {
     }
   })
 
+  traceClose(win)
   attachCloseGuard(win)
   win.once('ready-to-show', () => win.show())
 

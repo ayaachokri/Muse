@@ -4,10 +4,23 @@ import { Button, EmptyState } from '../../design-system'
 import { NotebookArt } from './Art'
 import { ConfirmDelete } from './ConfirmDelete'
 import { NoteLedger } from './NoteLedger'
+import { OrganizeDialog } from './OrganizeDialog'
+import { useLibrary } from './useLibrary'
 import type { NoteListApi } from './useNoteList'
 
 /** Loading, error, empty and filled states of a list of pages, plus the delete confirmation. */
-export function NoteList({ list, empty }: { list: NoteListApi; empty: ReactNode }) {
+export function NoteList({
+  list,
+  empty,
+  onOrganized
+}: {
+  list: NoteListApi
+  empty: ReactNode
+  /** Folders or tags may have changed. */
+  onOrganized?: () => void
+}) {
+  const [filing, setFiling] = useState<NoteSummary | null>(null)
+  const { library, refresh } = useLibrary()
   const [pending, setPending] = useState<NoteSummary | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -51,11 +64,27 @@ export function NoteList({ list, empty }: { list: NoteListApi; empty: ReactNode 
       <NoteLedger
         notes={state.notes}
         onToggleFavorite={(n) => void list.toggleFavorite(n)}
+        onOrganize={(n) => {
+          refresh()
+          setFiling(n)
+        }}
         onDelete={(n) => {
           setError(null)
           setPending(n)
         }}
       />
+      {filing && (
+        <OrganizeDialog
+          note={filing}
+          library={library}
+          onClose={() => setFiling(null)}
+          onDone={() => {
+            setFiling(null)
+            list.reload()
+            onOrganized?.()
+          }}
+        />
+      )}
       {pending && (
         <ConfirmDelete
           name={pending.title || 'Untitled page'}

@@ -10,7 +10,8 @@ import {
   type NoteSaveRequest,
   type NoteSaveResult,
   type NoteSetFavoriteResponse,
-  type NoteSummary
+  type NoteSummary,
+  type NotesListRequest
 } from '@shared/model/notes'
 import { EMPTY_NOTE_DOC, summarizeNoteDoc } from '@shared/model/noteDoc'
 import { parseStoredLayout } from '@shared/model/noteLayout'
@@ -41,6 +42,10 @@ interface SummaryRow {
   excerpt: string
   word_count: number
   is_favorite: number
+  is_pinned: number
+  archived_at: number | null
+  collection_id: string | null
+  tags_json: string
   style_json: string
   created_at: number
   updated_at: number
@@ -53,8 +58,11 @@ interface NoteRow extends SummaryRow {
   revision: number
 }
 
-const SUMMARY_COLUMNS =
-  'id, title, excerpt, word_count, is_favorite, style_json, created_at, updated_at'
+const SUMMARY_COLUMNS = `id, title, excerpt, word_count, is_favorite, is_pinned, archived_at,
+  collection_id, style_json, created_at, updated_at,
+  (SELECT json_group_array(name) FROM (
+     SELECT t.name AS name FROM note_tags nt JOIN tags t ON t.id = nt.tag_id
+      WHERE nt.note_id = notes.id ORDER BY t.name COLLATE NOCASE)) AS tags_json`
 
 const toSummary = (r: SummaryRow): NoteSummary => {
   const { style } = parseStoredStyle(r.style_json)
@@ -64,6 +72,10 @@ const toSummary = (r: SummaryRow): NoteSummary => {
     excerpt: r.excerpt,
     wordCount: r.word_count,
     isFavorite: r.is_favorite === 1,
+    isPinned: r.is_pinned === 1,
+    isArchived: r.archived_at !== null,
+    folderId: r.collection_id,
+    tags: JSON.parse(r.tags_json) as string[],
     themeId: style.themeId,
     tweakCount: Object.keys(style.overrides).length,
     createdAt: r.created_at,
@@ -84,16 +96,32 @@ export function reindex(db: Db, seq: number, id: string, title: string, body: st
   )
 }
 
-export function listNotes(
-  db: Db,
-  opts: { favoritesOnly?: boolean | undefined } = {}
-): NoteSummary[] {
-  const where = opts.favoritesOnly ? 'deleted_at IS NULL AND is_favorite = 1' : 'deleted_at IS NULL'
+const ORDER = {
+  updated: 'updated_at DESC, seq DESC',
+  created: 'created_at DESC, seq DESC',
+  title: `title = '', title COLLATE NOCASE, seq DESC`
+} as const
+
+/** Pinned pages always come first, then the chosen order. */
+export function listNotes(db: Db, opts: NotesListRequest = {}): NoteSummary[] {
+  const where = ['deleted_at IS NULL', `archived_at IS ${opts.archived ? 'NOT NULL' : 'NULL'}`]
+  const params: string[] = []
+  if (opts.favoritesOnly) where.push('is_favorite = 1')
+  if (opts.folderId === null) where.push('collection_id IS NULL')
+  else if (opts.folderId !== undefined) {
+    where.push('collection_id = ?')
+    params.push(opts.folderId)
+  }
+  if (opts.tagId !== undefined) {
+    where.push('id IN (SELECT note_id FROM note_tags WHERE tag_id = ?)')
+    params.push(opts.tagId)
+  }
   const rows = db
     .prepare(
-      `SELECT ${SUMMARY_COLUMNS} FROM notes WHERE ${where} ORDER BY updated_at DESC, seq DESC`
+      `SELECT ${SUMMARY_COLUMNS} FROM notes WHERE ${where.join(' AND ')}
+        ORDER BY is_pinned DESC, ${ORDER[opts.sort ?? 'updated']}`
     )
-    .all() as SummaryRow[]
+    .all(...params) as SummaryRow[]
   return rows.map(toSummary)
 }
 

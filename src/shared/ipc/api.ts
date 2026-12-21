@@ -30,6 +30,12 @@ import type {
 } from '../model/userTheme'
 import type { WindowCloseResponseRequest, WindowSetDirtyRequest } from '../model/windowClose'
 import type { TrashListResponse } from '../model/trash'
+import type {
+  FolderCreateRequest,
+  FolderUpdateRequest,
+  Library,
+  NoteOrganizeRequest
+} from '../model/library'
 import type { IpcResult } from './result'
 
 /** The only surface the renderer can use to reach the outside world: `window.muse`. */
@@ -64,6 +70,15 @@ export interface MuseApi {
     /** Moves the note out of sight (soft delete). The row stays in the database. */
     delete(req: NoteDeleteRequest): Promise<IpcResult<NoteDeleteResponse>>
     setFavorite(req: NoteSetFavoriteRequest): Promise<IpcResult<NoteSetFavoriteResponse>>
+    /** Folder, tags, pin and archive. */
+    organize(req: NoteOrganizeRequest): Promise<IpcResult<{ id: string }>>
+  }
+  library: {
+    get(): Promise<IpcResult<Library>>
+    createFolder(req: FolderCreateRequest): Promise<IpcResult<{ id: string }>>
+    updateFolder(req: FolderUpdateRequest): Promise<IpcResult<{ id: string }>>
+    /** Its pages and subfolders move up; nothing inside is deleted. */
+    deleteFolder(req: { id: string }): Promise<IpcResult<{ id: string }>>
   }
   trash: {
     list(): Promise<IpcResult<TrashListResponse>>

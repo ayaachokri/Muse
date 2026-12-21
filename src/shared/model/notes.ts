@@ -40,6 +40,10 @@ export const NoteSummarySchema = z.object({
   excerpt: z.string(),
   wordCount: z.number().int().nonnegative(),
   isFavorite: z.boolean(),
+  isPinned: z.boolean(),
+  isArchived: z.boolean(),
+  folderId: z.uuid().nullable(),
+  tags: z.array(z.string()),
   /** Which aesthetic the page uses ('muse.plain@1' = none) and how many properties were changed. */
   themeId: z.string(),
   tweakCount: z.number().int().nonnegative(),
@@ -63,7 +67,18 @@ export type Note = z.infer<typeof NoteSchema>
 
 // ───────────────────────── requests & responses ─────────────────────────
 
-export const NotesListRequestSchema = z.strictObject({ favoritesOnly: z.boolean().optional() })
+export const NOTE_SORTS = ['updated', 'created', 'title'] as const
+export type NoteSort = (typeof NOTE_SORTS)[number]
+
+export const NotesListRequestSchema = z.strictObject({
+  favoritesOnly: z.boolean().optional(),
+  /** Left out = every folder; null = pages in no folder. */
+  folderId: z.uuid().nullable().optional(),
+  tagId: z.uuid().optional(),
+  /** true = only archived pages; left out = only pages that are not archived. */
+  archived: z.boolean().optional(),
+  sort: z.enum(NOTE_SORTS).optional()
+})
 export type NotesListRequest = z.infer<typeof NotesListRequestSchema>
 export const NotesListResponseSchema = z.object({ notes: z.array(NoteSummarySchema) })
 export type NotesListResponse = z.infer<typeof NotesListResponseSchema>

@@ -170,8 +170,12 @@ describe('listNotes', () => {
       [
         'createdAt',
         'excerpt',
+        'folderId',
         'id',
+        'isArchived',
         'isFavorite',
+        'isPinned',
+        'tags',
         'themeId',
         'title',
         'tweakCount',

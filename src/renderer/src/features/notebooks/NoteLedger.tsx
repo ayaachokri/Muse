@@ -14,11 +14,13 @@ import styles from './NoteLedger.module.css'
 export function NoteLedger({
   notes,
   onToggleFavorite,
-  onDelete
+  onDelete,
+  onOrganize
 }: {
   notes: NoteSummary[]
   onToggleFavorite: (note: NoteSummary) => void
   onDelete: (note: NoteSummary) => void
+  onOrganize: (note: NoteSummary) => void
 }) {
   return (
     <ol className={styles.ledger}>
@@ -44,9 +46,20 @@ export function NoteLedger({
               <span className={styles.meta}>
                 <AestheticMark themeId={n.themeId} tweakCount={n.tweakCount} />
                 <span>{formatWordCount(n.wordCount)}</span>
+                {n.isPinned && <span>Pinned</span>}
+                {n.tags.map((tag) => (
+                  <span key={tag}>#{tag}</span>
+                ))}
               </span>
             </Link>
             <div className={styles.actions}>
+              <IconButton
+                className={styles.act}
+                label={`Organize “${name}”`}
+                onClick={() => onOrganize(n)}
+              >
+                <span aria-hidden="true">⋯</span>
+              </IconButton>
               <IconButton
                 className={styles.act}
                 label={

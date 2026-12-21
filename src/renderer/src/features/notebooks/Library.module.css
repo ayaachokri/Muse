@@ -1,0 +1,53 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--ui-space-3);
+  margin-bottom: var(--ui-space-4);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: var(--ui-space-3);
+  color: var(--ui-text-muted);
+}
+.filters .field {
+  margin-bottom: 0;
+}
+.field select,
+.field input {
+  min-width: 10rem;
+  padding: 6px 8px;
+  font: inherit;
+  color: var(--ui-text);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 4px;
+}
+.check {
+  display: flex;
+  gap: 8px;
+  margin-bottom: var(--ui-space-2);
+}
+.folders {
+  max-height: 14rem;
+  overflow-y: auto;
+  margin: 0 0 var(--ui-space-3);
+  padding: 0;
+  list-style: none;
+}
+.folders li {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+}
+.folderName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.error {
+  color: var(--ui-danger);
+}

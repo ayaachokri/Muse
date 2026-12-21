@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { NoteSummary } from '@shared/model/notes'
+import type { NoteSummary, NotesListRequest } from '@shared/model/notes'
 
 export type NoteListState =
   | { status: 'loading' }
@@ -19,7 +19,9 @@ export interface NoteListApi {
 const BRIDGE_DOWN = 'Could not reach MUSE’s storage.'
 
 /** Loads the page list and keeps it in step with favorite and delete actions. */
-export function useNoteList(favoritesOnly: boolean): NoteListApi {
+export function useNoteList(favoritesOnly: boolean, filter: NotesListRequest = {}): NoteListApi {
+  // As text, so a new object with the same choices does not reload the list.
+  const query = JSON.stringify(favoritesOnly ? { ...filter, favoritesOnly: true } : filter)
   const [state, setState] = useState<NoteListState>({ status: 'loading' })
   const [nonce, setNonce] = useState(0)
   const [problem, setProblem] = useState<string | null>(null)
@@ -27,7 +29,7 @@ export function useNoteList(favoritesOnly: boolean): NoteListApi {
   useEffect(() => {
     let cancelled = false
     window.muse.notes
-      .list(favoritesOnly ? { favoritesOnly: true } : {})
+      .list(JSON.parse(query) as NotesListRequest)
       .then((r) => {
         if (cancelled) return
         setState(
@@ -42,7 +44,7 @@ export function useNoteList(favoritesOnly: boolean): NoteListApi {
     return () => {
       cancelled = true
     }
-  }, [favoritesOnly, nonce])
+  }, [query, nonce])
 
   const reload = useCallback(() => {
     setState({ status: 'loading' })

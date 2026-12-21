@@ -15,16 +15,44 @@ const userData = mkdtempSync(join(tmpdir(), 'muse-smoke-'))
 const port = 9333
 const extra = process.platform === 'linux' ? ['--no-sandbox'] : [] // container-only OS-sandbox workaround
 
+// An app left over from an earlier run would answer on this port, and the checks would drive it.
+if (
+  await fetch(`http://127.0.0.1:${port}/json`).then(
+    () => true,
+    () => false
+  )
+) {
+  console.error(
+    `Something is already listening on port ${port}, probably an app left by an earlier run.\n` +
+      'Close MUSE and stop any leftover "electron" processes, then run this again.'
+  )
+  process.exit(1)
+}
+
 const child = spawn(
   electronBin,
   ['.', `--remote-debugging-port=${port}`, `--user-data-dir=${userData}`, ...extra],
   {
-    stdio: ['ignore', 'pipe', 'pipe']
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, MUSE_TRACE: '1' }
   }
 )
 let log = ''
 child.stdout.on('data', (d) => (log += d))
 child.stderr.on('data', (d) => (log += d))
+
+// However this script ends, take the app down with it. If the app goes first, say so.
+let finishing = false
+process.on('exit', () => child.kill())
+const stopped = (why) => {
+  if (finishing) return
+  finishing = true
+  console.log(`FAIL  ${why}\n\n--- app log (end) ---\n${log.slice(-6000)}`)
+  process.exit(1)
+}
+child.on('exit', (code, signal) =>
+  stopped(`the app exited during the run (code ${code}, signal ${signal})`)
+)
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const results = []
@@ -70,6 +98,8 @@ function cdp(wsUrl) {
       pending.delete(msg.id)
     }
   }
+  // Give the app's own exit a moment to be reported first: it says more.
+  ws.onclose = () => setTimeout(() => stopped('the connection to the app window was lost'), 1000)
   const opened = new Promise((r) => (ws.onopen = r))
   const evaluate = async (expression) => {
     await opened
@@ -115,9 +145,9 @@ try {
     )) === true
   )
   check(
-    'window.muse exposes only {app, assets, db, notes, settings, themes, trash, window}',
+    'window.muse exposes only {app, assets, db, library, notes, settings, themes, trash, window}',
     JSON.stringify(await page.evaluate('Object.keys(window.muse).sort()')) ===
-      '["app","assets","db","notes","settings","themes","trash","window"]'
+      '["app","assets","db","library","notes","settings","themes","trash","window"]'
   )
   check(
     'custom title bar: the page provides a window-drag strip',
@@ -156,7 +186,7 @@ try {
   check(
     'db:health → schema migrated, WAL, FK on, FTS ok',
     health?.ok &&
-      health.data.schemaVersion === 1 &&
+      health.data.schemaVersion === 2 &&
       health.data.journalMode === 'wal' &&
       health.data.foreignKeys &&
       health.data.searchIndexOk,
@@ -839,7 +869,7 @@ try {
   check(
     'sidebar → Settings shows live DB, isolation and appearance',
     (await goTo('Settings')) === 'Settings' &&
-      (await bodyHas('OK — schema v1')) &&
+      (await bodyHas('OK — schema v2')) &&
       (await bodyHas('none (sandboxed)')) &&
       (await bodyHas('App theme'))
   )
@@ -3478,6 +3508,55 @@ try {
     check('trash: confirming removes the page', !(await inTrash()))
   }
 
+  // ── Phase 6c: folders, tags, pin and archive ──
+  {
+    const ev = (e) => page.evaluate(e)
+    const made = await ev(`window.muse.notes.create({ title: 'Filed page' })`)
+    const id = made.data.id
+    await ev(`location.hash = '#/notebooks'`)
+    await sleep(700)
+    const press = async (label) => {
+      await ev(
+        `[...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent.trim()) === ${JSON.stringify(label)})?.click()`
+      )
+      await sleep(500)
+    }
+    const typeInto = async (selector, text) => {
+      await ev(`document.querySelector(${JSON.stringify(selector)}).select()`)
+      await page.send('Input.insertText', { text })
+      await sleep(100)
+    }
+    await press('Folders…')
+    await typeInto('dialog input', 'Sketches')
+    await press('Add folder')
+    const lib = await ev(`window.muse.library.get()`)
+    check('folders: one can be created from Notebooks', lib.data.folders[0]?.name === 'Sketches')
+    await press('Close')
+
+    await press('Organize “Filed page”')
+    await ev(`(() => {
+      const select = document.querySelector('dialog select')
+      select.value = '${lib.data.folders[0]?.id}'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+      document.querySelector('dialog input[type=checkbox]').click()
+    })()`)
+    await typeInto('dialog input:not([type])', 'ink, ideas')
+    await press('Done')
+    const filed = (await ev(`window.muse.notes.get({ id: '${id}' })`)).data
+    check(
+      'organize: folder, tags and pin are stored from the dialog',
+      filed.folderId === lib.data.folders[0]?.id &&
+        filed.isPinned === true &&
+        filed.tags.join() === 'ideas,ink'
+    )
+    check(
+      'ledger: the pinned page is first and shows its tags',
+      (await ev(
+        `document.querySelector('main ol li').innerText.toLowerCase().includes('#ink')`
+      )) === true
+    )
+  }
+
   const popup = await page.evaluate(
     '(() => { const w = window.open("https://example.com"); return w === null })()'
   )
@@ -3488,6 +3567,7 @@ try {
   console.log('ERROR', e.message)
   results.push(false)
 } finally {
+  finishing = true
   child.kill()
   await sleep(500)
 }

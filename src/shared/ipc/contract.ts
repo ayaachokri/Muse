@@ -33,6 +33,14 @@ import {
   TrashRestoreResponseSchema
 } from '../model/trash'
 import {
+  FolderCreateRequestSchema,
+  FolderDeleteRequestSchema,
+  FolderIdSchema,
+  FolderUpdateRequestSchema,
+  LibrarySchema,
+  NoteOrganizeRequestSchema
+} from '../model/library'
+import {
   ThemeCreateRequestSchema,
   ThemeDeleteRequestSchema,
   ThemeDeleteResponseSchema,
@@ -96,6 +104,11 @@ export const contract = {
     req: NoteSetFavoriteRequestSchema,
     res: NoteSetFavoriteResponseSchema
   },
+  [Channels.notesOrganize]: { req: NoteOrganizeRequestSchema, res: FolderIdSchema },
+  [Channels.libraryGet]: { req: z.undefined(), res: LibrarySchema },
+  [Channels.folderCreate]: { req: FolderCreateRequestSchema, res: FolderIdSchema },
+  [Channels.folderUpdate]: { req: FolderUpdateRequestSchema, res: FolderIdSchema },
+  [Channels.folderDelete]: { req: FolderDeleteRequestSchema, res: FolderIdSchema },
   [Channels.trashList]: { req: z.undefined(), res: TrashListResponseSchema },
   [Channels.trashRestore]: { req: TrashRestoreRequestSchema, res: TrashRestoreResponseSchema },
   [Channels.trashPurge]: { req: TrashPurgeRequestSchema, res: TrashPurgeResponseSchema },
