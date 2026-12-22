@@ -37,6 +37,13 @@ import type {
   NoteOrganizeRequest
 } from '../model/library'
 import type { SearchRequest, SearchResponse } from '../model/search'
+import type {
+  BackupCreateResponse,
+  BackupInspectRequest,
+  BackupInspectResponse,
+  BackupStatus
+} from '../model/backup'
+import type { RecoveryListResponse, RecoveryPage } from '../model/recovery'
 import type { IpcResult } from './result'
 
 /** The only surface the renderer can use to reach the outside world: `window.muse`. */
@@ -87,6 +94,26 @@ export interface MuseApi {
     restore(req: { id: string }): Promise<IpcResult<{ id: string }>>
     /** Permanent. Only pages already in the Trash are removed. */
     purge(req: { ids: string[] }): Promise<IpcResult<{ removed: number }>>
+  }
+  recovery: {
+    /** Pages that have earlier copies kept automatically, the most recently copied first. */
+    pages(): Promise<IpcResult<{ pages: RecoveryPage[] }>>
+    list(req: { noteId: string }): Promise<IpcResult<RecoveryListResponse>>
+    /** Puts a copy back. What the page holds now is kept as a copy first, so this can be undone. */
+    restore(req: { noteId: string; copyId: string }): Promise<IpcResult<{ id: string; revision: number }>>
+  }
+  backup: {
+    status(): Promise<IpcResult<BackupStatus>>
+    /** MUSE opens the save dialog itself. */
+    create(): Promise<IpcResult<BackupCreateResponse>>
+    setAuto(req: { enabled: boolean }): Promise<IpcResult<BackupStatus>>
+    /** MUSE opens the folder picker itself; `useDefault` goes back to MUSE's own folder. */
+    chooseFolder(req: { useDefault: boolean }): Promise<IpcResult<BackupStatus>>
+    /** Unpacks and checks a backup; nothing is changed yet. */
+    inspect(req: BackupInspectRequest): Promise<IpcResult<BackupInspectResponse>>
+    /** Replaces everything with the inspected backup, then MUSE restarts. */
+    restore(req: { token: string }): Promise<IpcResult<{ restarting: true }>>
+    discard(req: { token: string }): Promise<IpcResult<{ done: true }>>
   }
   themes: {
     /** Saved presets (newest first) and the built-in aesthetics the person has favorited. */

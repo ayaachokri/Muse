@@ -180,7 +180,7 @@ export function createNote(
  * is NOT recorded and does not block the save: the object keeps its id, and the page shows a
  * placeholder rather than the person losing their work to a failed save.
  */
-function syncAssetRefs(db: Db, noteId: string, objects: readonly SceneObject[]): void {
+export function syncAssetRefs(db: Db, noteId: string, objects: readonly SceneObject[]): void {
   db.prepare('DELETE FROM asset_refs WHERE note_id = ?').run(noteId)
   const known = db.prepare('SELECT 1 FROM assets WHERE id = ?')
   const insert = db.prepare('INSERT INTO asset_refs (note_id, asset_id) VALUES (?, ?)')

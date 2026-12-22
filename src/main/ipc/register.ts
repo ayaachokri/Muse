@@ -8,6 +8,10 @@ import { createNote, deleteNote, getNote, listNotes, saveNote, setNoteFavorite }
 import { createFolder, deleteFolder, getLibrary, organizeNote, updateFolder } from '../db/library'
 import { searchNotes } from '../db/search'
 import { getSetting, setSetting } from '../db/settings'
+import { listRecoveryCopies, listRecoveryPages, restoreRecoveryCopy } from '../db/recovery'
+import type { BackupService } from '../backup/service'
+import { stamp } from '../backup/service'
+import { BACKUP_EXTENSION } from '@shared/model/backup'
 import { listTrash, purgeNotes, restoreNote } from '../db/trash'
 import { createTheme, deleteTheme, listThemes, setThemeFavorite } from '../db/themes'
 import { isTrustedSender } from '../security'
@@ -29,7 +33,25 @@ function handle<C extends Channel>(channel: C, handler: Handler<C>): void {
   )
 }
 
-export function registerIpc(db: Db, assetsDir: string): void {
+export interface RegisterOptions {
+  backups: BackupService
+  /** Close the database and leave, restarting when the app is installed. Used after a restore. */
+  restartForRestore: () => void
+}
+
+export function registerIpc(db: Db, assetsDir: string, opts: RegisterOptions): void {
+  const { backups } = opts
+  const parent = (): BrowserWindow | null => BrowserWindow.getFocusedWindow()
+  const openDialog = (options: Electron.OpenDialogOptions) => {
+    const win = parent()
+    return win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options)
+  }
+  const saveDialog = (options: Electron.SaveDialogOptions) => {
+    const win = parent()
+    return win ? dialog.showSaveDialog(win, options) : dialog.showSaveDialog(options)
+  }
+  const backupFilter = [{ name: 'MUSE backup', extensions: [BACKUP_EXTENSION] }]
+
   handle(Channels.appInfo, () => ({
     name: app.getName(),
     version: app.getVersion(),
@@ -77,6 +99,64 @@ export function registerIpc(db: Db, assetsDir: string): void {
   handle(Channels.trashList, () => ({ notes: listTrash(db) }))
   handle(Channels.trashRestore, ({ id }) => restoreNote(db, id))
   handle(Channels.trashPurge, ({ ids }) => purgeNotes(db, ids))
+
+  handle(Channels.recoveryPages, () => ({ pages: listRecoveryPages(db) }))
+  handle(Channels.recoveryList, ({ noteId }) => listRecoveryCopies(db, noteId))
+  handle(Channels.recoveryRestore, ({ noteId, copyId }) => restoreRecoveryCopy(db, noteId, copyId))
+
+  handle(Channels.backupStatus, () => backups.status())
+  handle(Channels.backupCreate, async () => {
+    const picked = await saveDialog({
+      title: 'Back up MUSE',
+      defaultPath: `muse-backup-${stamp(Date.now()).slice(0, 10)}.${BACKUP_EXTENSION}`,
+      filters: backupFilter
+    })
+    if (picked.canceled || !picked.filePath) return { canceled: true as const }
+    const summary = await backups.createTo(picked.filePath)
+    return { canceled: false as const, path: picked.filePath, summary }
+  })
+  handle(Channels.backupSetAuto, ({ enabled }) => {
+    backups.setAuto(enabled)
+    if (enabled) void backups.runAutoIfDue()
+    return backups.status()
+  })
+  handle(Channels.backupChooseFolder, async ({ useDefault }) => {
+    if (useDefault) {
+      backups.setFolder(null)
+    } else {
+      const picked = await openDialog({
+        title: 'Folder for automatic backups',
+        properties: ['openDirectory', 'createDirectory']
+      })
+      if (!picked.canceled && picked.filePaths[0]) backups.setFolder(picked.filePaths[0])
+    }
+    return backups.status()
+  })
+  handle(Channels.backupInspect, async ({ from }) => {
+    let file: string
+    if (from === 'dialog') {
+      const picked = await openDialog({
+        title: 'Choose a MUSE backup',
+        properties: ['openFile'],
+        filters: backupFilter
+      })
+      if (picked.canceled || !picked.filePaths[0]) return { canceled: true as const }
+      file = picked.filePaths[0]
+    } else {
+      file = backups.resolve(from.source, from.name)
+    }
+    return { canceled: false as const, ...backups.stage(file) }
+  })
+  handle(Channels.backupRestore, async ({ token }) => {
+    await backups.prepareRestore(token)
+    // Answer first, then restart: the page must hear that it worked.
+    setTimeout(() => opts.restartForRestore(), 400)
+    return { restarting: true as const }
+  })
+  handle(Channels.backupDiscard, ({ token }) => {
+    backups.discard(token)
+    return { done: true as const }
+  })
 
   handle(Channels.themesList, () => listThemes(db))
   handle(Channels.themesCreate, (req) => createTheme(db, req))

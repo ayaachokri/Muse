@@ -6,6 +6,8 @@ import { HomePage } from '../features/home/HomePage'
 import { NotebooksPage } from '../features/notebooks/NotebooksPage'
 import { SearchPage } from '../features/search/SearchPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
+import { BackupsPage } from '../features/backups/BackupsPage'
+import { RecoveryPage } from '../features/recovery/RecoveryPage'
 import { TrashPage } from '../features/trash/TrashPage'
 import { AppShell } from './AppShell'
 
@@ -21,6 +23,8 @@ const router = createHashRouter([
       { path: 'favorites', element: <FavoritesPage /> },
       { path: 'search', element: <SearchPage /> },
       { path: 'trash', element: <TrashPage /> },
+      { path: 'recovery', element: <RecoveryPage /> },
+      { path: 'backups', element: <BackupsPage /> },
       { path: 'aesthetics', element: <AestheticsPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: '*', element: <Navigate to="/" replace /> }

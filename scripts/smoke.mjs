@@ -145,9 +145,9 @@ try {
     )) === true
   )
   check(
-    'window.muse exposes only {app, assets, db, library, notes, settings, themes, trash, window}',
+    'window.muse exposes only {app, assets, backup, db, library, notes, recovery, settings, themes, trash, window}',
     JSON.stringify(await page.evaluate('Object.keys(window.muse).sort()')) ===
-      '["app","assets","db","library","notes","settings","themes","trash","window"]'
+      '["app","assets","backup","db","library","notes","recovery","settings","themes","trash","window"]'
   )
   check(
     'custom title bar: the page provides a window-drag strip',
@@ -3588,6 +3588,114 @@ try {
       'search: a result opens in the editor',
       (await ev(`document.querySelector('input[aria-label="Page title"]')?.value`)) ===
         'Zephyr findme'
+    )
+  }
+
+  // ── Phase 6e: backups and recovery copies ──
+  {
+    const ev = (e) => page.evaluate(e)
+    const gone = (sel) => ev(`!document.querySelector(${JSON.stringify(sel)})`)
+
+    // The daily backup runs a few seconds after start; wait for it before looking.
+    let status = null
+    for (let i = 0; i < 20; i++) {
+      status = (await ev(`window.muse.backup.status()`)).data
+      if (status.files.length > 0) break
+      await sleep(1000)
+    }
+    check(
+      'backups: automatic backups are on and one was made at start',
+      status?.autoEnabled === true &&
+        status.isDefaultFolder === true &&
+        status.files.some((f) => f.source === 'auto') &&
+        typeof status.lastAutoAt === 'number' &&
+        status.lastError === null
+    )
+
+    const auto = status.files.find((f) => f.source === 'auto')
+    const looked = (await ev(
+      `window.muse.backup.inspect({ from: { source: 'auto', name: ${JSON.stringify(auto.name)} } })`
+    )).data
+    check(
+      'backups: a backup can be checked and describes what it holds',
+      looked.canceled === false &&
+        /^[a-f0-9]{32}$/.test(looked.token) &&
+        Number.isInteger(looked.summary.pageCount) &&
+        looked.summary.bytes > 0
+    )
+    await ev(`window.muse.backup.discard({ token: '${looked.token}' })`)
+    const again = await ev(`window.muse.backup.restore({ token: '${looked.token}' })`)
+    check('backups: a discarded backup cannot be restored', again.ok === false)
+
+    const sneaky = await ev(
+      `window.muse.backup.inspect({ from: { source: 'auto', name: '../muse.db' } })`
+    )
+    check('backups: a file name with a path in it is refused', sneaky.ok === false)
+    const badToken = await ev(`window.muse.backup.restore({ token: 'zzzzzzzz' })`)
+    check('backups: restore needs a token MUSE issued', badToken.ok === false)
+
+    check('backups: the page opens', (await goTo('Backups')) === 'Backups')
+    check(
+      'backups: it offers back up, automatic backups and restore',
+      (await bodyHas('Back up to a file')) &&
+        (await bodyHas('Automatic backups')) &&
+        (await bodyHas('Restore from a file'))
+    )
+    await sleep(500)
+    await ev(
+      `[...document.querySelectorAll('main button')].find((b) => b.getAttribute('aria-label')?.startsWith('Restore the backup'))?.click()`
+    )
+    await sleep(900)
+    check(
+      'backups: restoring asks first and says what will be replaced',
+      (await bodyHas('Restore this backup?')) && (await bodyHas('Replace everything'))
+    )
+    await ev(
+      `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Keep what I have')?.click()`
+    )
+    await sleep(500)
+    check(
+      'backups: keeping what you have closes the question and changes nothing',
+      (await gone('[role="dialog"], dialog[open]')) &&
+        (await ev(`window.muse.db.health()`)).data.noteCount > 0
+    )
+
+    // Recovery copies
+    check('recovery: the page opens', (await goTo('Recovery')) === 'Recovery')
+    await sleep(600)
+    const pages = (await ev(`window.muse.recovery.pages()`)).data.pages
+    check('recovery: pages with copies are listed', pages.length > 0)
+    check(
+      'recovery: the screen lists them without an error',
+      (await ev(`document.querySelectorAll('main ul[aria-label="Pages with recovery copies"] li').length`)) ===
+        pages.length && (await gone('[role="alert"]'))
+    )
+    const target = pages[0]
+    const listed = (await ev(`window.muse.recovery.list({ noteId: '${target.noteId}' })`)).data
+    check('recovery: a page’s copies are listed newest first', listed.copies.length === target.copies)
+
+    await ev(`document.querySelector('main ul[aria-label="Pages with recovery copies"] li button').click()`)
+    await sleep(700)
+    check(
+      'recovery: choosing a page shows its copies',
+      (await ev(`document.querySelectorAll('main section button[aria-label^="Put back"]').length`)) ===
+        target.copies
+    )
+    const beforeNow = (await ev(`window.muse.notes.get({ id: '${target.noteId}' })`)).data
+    await ev(`document.querySelector('main section button[aria-label^="Put back"]').click()`)
+    await sleep(600)
+    check('recovery: putting a copy back asks first', await bodyHas('Put this copy back?'))
+    await ev(
+      `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Put it back')?.click()`
+    )
+    await sleep(1200)
+    const afterNow = (await ev(`window.muse.notes.get({ id: '${target.noteId}' })`)).data
+    const keptNow = (await ev(`window.muse.recovery.list({ noteId: '${target.noteId}' })`)).data
+    check(
+      'recovery: the copy is back and the earlier state is kept as a copy',
+      afterNow.revision === beforeNow.revision + 1 &&
+        keptNow.copies.some((c) => c.reason === 'pre-restore' && c.title === beforeNow.title) &&
+        (await bodyHas('is back on'))
     )
   }
 

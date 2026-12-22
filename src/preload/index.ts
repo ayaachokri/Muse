@@ -52,6 +52,20 @@ const api: MuseApi = {
     restore: (req) => ipcRenderer.invoke(Channels.trashRestore, req),
     purge: (req) => ipcRenderer.invoke(Channels.trashPurge, req)
   },
+  recovery: {
+    pages: () => ipcRenderer.invoke(Channels.recoveryPages),
+    list: (req) => ipcRenderer.invoke(Channels.recoveryList, req),
+    restore: (req) => ipcRenderer.invoke(Channels.recoveryRestore, req)
+  },
+  backup: {
+    status: () => ipcRenderer.invoke(Channels.backupStatus),
+    create: () => ipcRenderer.invoke(Channels.backupCreate),
+    setAuto: (req) => ipcRenderer.invoke(Channels.backupSetAuto, req),
+    chooseFolder: (req) => ipcRenderer.invoke(Channels.backupChooseFolder, req),
+    inspect: (req) => ipcRenderer.invoke(Channels.backupInspect, req),
+    restore: (req) => ipcRenderer.invoke(Channels.backupRestore, req),
+    discard: (req) => ipcRenderer.invoke(Channels.backupDiscard, req)
+  },
   themes: {
     list: () => ipcRenderer.invoke(Channels.themesList),
     create: (req) => ipcRenderer.invoke(Channels.themesCreate, req),

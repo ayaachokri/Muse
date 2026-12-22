@@ -42,6 +42,24 @@ import {
 } from '../model/library'
 import { SearchRequestSchema, SearchResponseSchema } from '../model/search'
 import {
+  BackupAckSchema,
+  BackupChooseFolderRequestSchema,
+  BackupCreateResponseSchema,
+  BackupInspectRequestSchema,
+  BackupInspectResponseSchema,
+  BackupRestoreResponseSchema,
+  BackupSetAutoRequestSchema,
+  BackupStatusSchema,
+  BackupTokenRequestSchema
+} from '../model/backup'
+import {
+  RecoveryListRequestSchema,
+  RecoveryListResponseSchema,
+  RecoveryPagesResponseSchema,
+  RecoveryRestoreRequestSchema,
+  RecoveryRestoreResponseSchema
+} from '../model/recovery'
+import {
   ThemeCreateRequestSchema,
   ThemeDeleteRequestSchema,
   ThemeDeleteResponseSchema,
@@ -114,6 +132,22 @@ export const contract = {
   [Channels.trashList]: { req: z.undefined(), res: TrashListResponseSchema },
   [Channels.trashRestore]: { req: TrashRestoreRequestSchema, res: TrashRestoreResponseSchema },
   [Channels.trashPurge]: { req: TrashPurgeRequestSchema, res: TrashPurgeResponseSchema },
+  [Channels.recoveryPages]: { req: z.undefined(), res: RecoveryPagesResponseSchema },
+  [Channels.recoveryList]: { req: RecoveryListRequestSchema, res: RecoveryListResponseSchema },
+  [Channels.recoveryRestore]: {
+    req: RecoveryRestoreRequestSchema,
+    res: RecoveryRestoreResponseSchema
+  },
+  [Channels.backupStatus]: { req: z.undefined(), res: BackupStatusSchema },
+  [Channels.backupCreate]: { req: z.undefined(), res: BackupCreateResponseSchema },
+  [Channels.backupSetAuto]: { req: BackupSetAutoRequestSchema, res: BackupStatusSchema },
+  [Channels.backupChooseFolder]: {
+    req: BackupChooseFolderRequestSchema,
+    res: BackupStatusSchema
+  },
+  [Channels.backupInspect]: { req: BackupInspectRequestSchema, res: BackupInspectResponseSchema },
+  [Channels.backupRestore]: { req: BackupTokenRequestSchema, res: BackupRestoreResponseSchema },
+  [Channels.backupDiscard]: { req: BackupTokenRequestSchema, res: BackupAckSchema },
   [Channels.themesList]: { req: z.undefined(), res: ThemesListResponseSchema },
   [Channels.themesCreate]: { req: ThemeCreateRequestSchema, res: UserThemeSchema },
   [Channels.themesDelete]: { req: ThemeDeleteRequestSchema, res: ThemeDeleteResponseSchema },
