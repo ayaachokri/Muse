@@ -53,6 +53,7 @@ import {
   BackupTokenRequestSchema
 } from '../model/backup'
 import { ExportRequestSchema, ExportResponseSchema } from '../model/exportPage'
+import { ImportBackupPagesResponseSchema, ImportFilesResponseSchema } from '../model/importPages'
 import {
   RecoveryListRequestSchema,
   RecoveryListResponseSchema,
@@ -133,6 +134,11 @@ export const contract = {
   [Channels.trashList]: { req: z.undefined(), res: TrashListResponseSchema },
   [Channels.trashRestore]: { req: TrashRestoreRequestSchema, res: TrashRestoreResponseSchema },
   [Channels.trashPurge]: { req: TrashPurgeRequestSchema, res: TrashPurgeResponseSchema },
+  [Channels.notesImportFiles]: { req: z.undefined(), res: ImportFilesResponseSchema },
+  [Channels.backupImportPages]: {
+    req: BackupTokenRequestSchema,
+    res: ImportBackupPagesResponseSchema
+  },
   [Channels.notesExport]: { req: ExportRequestSchema, res: ExportResponseSchema },
   [Channels.recoveryPages]: { req: z.undefined(), res: RecoveryPagesResponseSchema },
   [Channels.recoveryList]: { req: RecoveryListRequestSchema, res: RecoveryListResponseSchema },

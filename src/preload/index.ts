@@ -52,6 +52,7 @@ const api: MuseApi = {
     restore: (req) => ipcRenderer.invoke(Channels.trashRestore, req),
     purge: (req) => ipcRenderer.invoke(Channels.trashPurge, req)
   },
+  importFiles: () => ipcRenderer.invoke(Channels.notesImportFiles),
   exportPage: (req) => ipcRenderer.invoke(Channels.notesExport, req),
   recovery: {
     pages: () => ipcRenderer.invoke(Channels.recoveryPages),
@@ -65,6 +66,7 @@ const api: MuseApi = {
     chooseFolder: (req) => ipcRenderer.invoke(Channels.backupChooseFolder, req),
     inspect: (req) => ipcRenderer.invoke(Channels.backupInspect, req),
     restore: (req) => ipcRenderer.invoke(Channels.backupRestore, req),
+    importPages: (req) => ipcRenderer.invoke(Channels.backupImportPages, req),
     discard: (req) => ipcRenderer.invoke(Channels.backupDiscard, req)
   },
   themes: {

@@ -44,6 +44,7 @@ import type {
   BackupStatus
 } from '../model/backup'
 import type { ExportRequest, ExportResponse } from '../model/exportPage'
+import type { ImportBackupPagesResponse, ImportFilesResponse } from '../model/importPages'
 import type { RecoveryListResponse, RecoveryPage } from '../model/recovery'
 import type { IpcResult } from './result'
 
@@ -96,6 +97,8 @@ export interface MuseApi {
     /** Permanent. Only pages already in the Trash are removed. */
     purge(req: { ids: string[] }): Promise<IpcResult<{ removed: number }>>
   }
+  /** MUSE opens the file picker itself. Text and Markdown files become new pages in a new folder. */
+  importFiles(): Promise<IpcResult<ImportFilesResponse>>
   /** Writes one saved page to a file the person picks. MUSE opens the save dialog itself. */
   exportPage(req: ExportRequest): Promise<IpcResult<ExportResponse>>
   recovery: {
@@ -116,6 +119,8 @@ export interface MuseApi {
     inspect(req: BackupInspectRequest): Promise<IpcResult<BackupInspectResponse>>
     /** Replaces everything with the inspected backup, then MUSE restarts. */
     restore(req: { token: string }): Promise<IpcResult<{ restarting: true }>>
+    /** Adds the inspected backup's pages as new pages in a new folder; nothing here is replaced. */
+    importPages(req: { token: string }): Promise<IpcResult<ImportBackupPagesResponse>>
     discard(req: { token: string }): Promise<IpcResult<{ done: true }>>
   }
   themes: {

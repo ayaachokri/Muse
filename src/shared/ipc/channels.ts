@@ -22,6 +22,8 @@ export const Channels = {
   trashList: 'trash:list',
   trashRestore: 'trash:restore',
   trashPurge: 'trash:purge',
+  notesImportFiles: 'notes:importFiles',
+  backupImportPages: 'backup:importPages',
   notesExport: 'notes:export',
   recoveryPages: 'recovery:pages',
   recoveryList: 'recovery:list',

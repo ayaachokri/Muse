@@ -5,6 +5,8 @@ import type { NoteSort, NotesListRequest } from '@shared/model/notes'
 import { Button, EmptyState, PageHeader } from '../../design-system'
 import { NotebookArt } from './Art'
 import { FoldersDialog } from './FoldersDialog'
+import { ImportResult } from './ImportResult'
+import type { ImportFilesResponse } from '@shared/model/importPages'
 import styles from './Library.module.css'
 import { NoteList } from './NoteList'
 import { useLibrary } from './useLibrary'
@@ -43,6 +45,22 @@ export function NotebooksPage() {
   const list = useNoteList(false, filter)
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
+  const [imported, setImported] = useState<Extract<ImportFilesResponse, { canceled: false }> | null>(null)
+
+  const importFiles = async () => {
+    setImporting(true)
+    setCreateError(null)
+    const result = await window.muse.importFiles().catch(() => null)
+    setImporting(false)
+    if (!result) setCreateError('Could not reach MUSE’s storage.')
+    else if (!result.ok) setCreateError(result.error.message)
+    else if (!result.data.canceled) {
+      setImported(result.data)
+      refresh()
+      list.reload()
+    }
+  }
 
   const createPage = async () => {
     setCreating(true)
@@ -82,8 +100,18 @@ export function NotebooksPage() {
             ? 'Every page you write is kept here.'
             : `${count} ${count === 1 ? 'page' : 'pages'}${filtered ? ' match' + (count === 1 ? 'es' : '') : ''}. Pinned pages come first.`
         }
-        actions={count === null || (count === 0 && !filtered) ? undefined : newPage}
+        actions={
+          count === null ? undefined : (
+            <>
+              <Button onClick={() => void importFiles()} disabled={importing}>
+                {importing ? 'Importing…' : 'Import…'}
+              </Button>
+              {count === 0 && !filtered ? null : newPage}
+            </>
+          )
+        }
       />
+      {imported && <ImportResult result={imported} onClose={() => setImported(null)} />}
       {createError && (
         <p role="alert" style={{ color: 'var(--ui-danger)', marginBottom: 'var(--ui-space-4)' }}>
           {createError}

@@ -11,6 +11,8 @@ import {
 } from '@shared/model/backup'
 import { IpcException } from '@shared/ipc/result'
 import type { Db } from '../db/connection'
+import type { ImportBackupPagesResponse } from '@shared/model/importPages'
+import { importPagesFromBackup } from '../import/importBackup'
 import { BackupError, createBackup, stageBackup } from './backup'
 import { stagingPath, writePendingRestore } from './pending'
 
@@ -194,6 +196,16 @@ export class BackupService {
       if (err instanceof BackupError) throw new IpcException('VALIDATION', err.message)
       throw new IpcException('VALIDATION', 'MUSE could not read this backup.')
     }
+  }
+
+  /** Add a staged backup's pages to this notebook as new pages. The backup is then discarded. */
+  importPages(token: string, now: number = Date.now()): ImportBackupPagesResponse {
+    if (!this.staged.has(token)) {
+      throw new IpcException('NOT_FOUND', 'This backup is no longer ready. Choose it again.')
+    }
+    const result = importPagesFromBackup(this.db, this.assetsDir, stagingPath(this.userData, token), now)
+    this.discard(token)
+    return result
   }
 
   discard(token: string): void {

@@ -22,8 +22,8 @@ function input(over: Partial<ExportInput> = {}): ExportInput {
     content: doc(p(t('Hello'))),
     objects: [],
     pictures: new Map(),
-    createdAt: Date.UTC(2026, 0, 5),
-    updatedAt: Date.UTC(2026, 11, 22),
+    createdAt: new Date(2026, 0, 5, 12).getTime(),
+    updatedAt: new Date(2026, 11, 22, 12).getTime(),
     ...over
   }
 }

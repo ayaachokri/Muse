@@ -1,0 +1,2 @@
+.list { margin: var(--ui-space-2) 0 var(--ui-space-3); padding-left: 1.2em; color: var(--ui-text-muted); }
+.list li { margin-bottom: var(--ui-space-2); }

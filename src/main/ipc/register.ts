@@ -14,6 +14,8 @@ import { safeFileName } from '@shared/export/fileName'
 import { fileLabel, loadExportInput, renderForFormat, writeFileAtomic } from '../export/export'
 import { htmlToPdf } from '../export/pdf'
 import { renderHtml } from '@shared/export/render'
+import { importTextFiles } from '../import/importFiles'
+import { IMPORT_EXTENSIONS } from '@shared/model/importPages'
 import type { BackupService } from '../backup/service'
 import { stamp } from '../backup/service'
 import { BACKUP_EXTENSION } from '@shared/model/backup'
@@ -105,6 +107,16 @@ export function registerIpc(db: Db, assetsDir: string, opts: RegisterOptions): v
   handle(Channels.trashRestore, ({ id }) => restoreNote(db, id))
   handle(Channels.trashPurge, ({ ids }) => purgeNotes(db, ids))
 
+  handle(Channels.notesImportFiles, async () => {
+    const picked = await openDialog({
+      title: 'Import text or Markdown files',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'Text and Markdown', extensions: [...IMPORT_EXTENSIONS] }]
+    })
+    if (picked.canceled || picked.filePaths.length === 0) return { canceled: true as const }
+    return importTextFiles(db, picked.filePaths)
+  })
+  handle(Channels.backupImportPages, ({ token }) => backups.importPages(token))
   handle(Channels.notesExport, async ({ id, format }) => {
     const note = getNote(db, id) // also proves the page exists before any dialog opens
     const label = EXPORT_LABELS[format]

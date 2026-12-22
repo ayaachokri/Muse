@@ -88,6 +88,21 @@ export function BackupsPage() {
     setPending(null)
   }
 
+  const addPages = () =>
+    act(async () => {
+      if (!pending) return
+      const result = await window.muse.backup.importPages({ token: pending.token }).catch(() => null)
+      setPending(null)
+      if (!result?.ok) return fail(result)
+      const r = result.data
+      const skipped = r.skipped.length > 0 ? ` ${plural(r.skipped.length, 'page')} could not be read.` : ''
+      setMessage(
+        r.pages === 0
+          ? `That backup has no pages to add.${skipped}`
+          : `Added ${plural(r.pages, 'page')} and ${plural(r.pictures, 'picture')} in the folder “${r.folderName}”. Nothing you had was changed.${skipped} ${r.notes.join(' ')}`.trim()
+      )
+    })
+
   const restore = () =>
     act(async () => {
       if (!pending) return
@@ -230,7 +245,7 @@ export function BackupsPage() {
 
       {pending && (
         <Dialog
-          tag="Replaces everything"
+          tag="Choose what to do"
           tone="danger"
           title="Restore this backup?"
           onClose={cancelRestore}
@@ -238,6 +253,9 @@ export function BackupsPage() {
             <>
               <Button data-autofocus="" disabled={busy} onClick={cancelRestore}>
                 Keep what I have
+              </Button>
+              <Button disabled={busy} onClick={() => void addPages()}>
+                Add its pages as copies
               </Button>
               <Button
                 variant="primary"
@@ -259,8 +277,10 @@ export function BackupsPage() {
             <li>{plural(pending.summary.pictureCount, 'picture')}</li>
           </ul>
           <p>
-            Anything you wrote after that date will be replaced. MUSE saves a safety backup first,
-            then closes to finish. Open it again afterwards.
+            <strong>Add its pages as copies</strong> puts them in a new folder and changes nothing
+            you have. <strong>Replace everything</strong> swaps all your data for this backup:
+            anything written after that date is replaced. MUSE saves a safety backup first, then
+            closes to finish. Open it again afterwards.
           </p>
         </Dialog>
       )}

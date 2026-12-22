@@ -145,9 +145,9 @@ try {
     )) === true
   )
   check(
-    'window.muse exposes only {app, assets, backup, db, exportPage, library, notes, recovery, settings, themes, trash, window}',
+    'window.muse exposes only {app, assets, backup, db, exportPage, importFiles, library, notes, recovery, settings, themes, trash, window}',
     JSON.stringify(await page.evaluate('Object.keys(window.muse).sort()')) ===
-      '["app","assets","backup","db","exportPage","library","notes","recovery","settings","themes","trash","window"]'
+      '["app","assets","backup","db","exportPage","importFiles","library","notes","recovery","settings","themes","trash","window"]'
   )
   check(
     'custom title bar: the page provides a window-drag strip',
@@ -3830,6 +3830,72 @@ try {
     )
     await ev(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Cancel')?.click()`)
     await sleep(400)
+
+    // ── Phase 6g: import ──
+    await mainEval(
+      `(() => { const { dialog } = process.mainModule.require('electron'); globalThis.__openFiles = null; dialog.showOpenDialog = async () => globalThis.__openFiles ? ({ canceled: false, filePaths: globalThis.__openFiles }) : ({ canceled: true, filePaths: [] }); return 1 })()`
+    )
+    const inDir = join(userData, 'imports')
+    mkdirSync(inDir, { recursive: true })
+    writeFileSync(join(inDir, 'Garden plan.md'), '# Garden Plan\n\nPlant **zinnias** by the fence.\n\n- [x] buy seed\n- [ ] dig bed\n\n> a quote\n')
+    writeFileSync(join(inDir, 'shopping.txt'), 'oat milk\n\nlimes')
+    writeFileSync(join(inDir, 'photo.png'), Buffer.from([137, 80, 78, 71]))
+    const files = ['Garden plan.md', 'shopping.txt', 'photo.png'].map((f) => join(inDir, f).replace(/\\/g, '\\\\'))
+    await mainEval(`globalThis.__openFiles = ${JSON.stringify(files).replace(/\\\\\\\\/g, '\\\\')}`)
+    const before = (await ev(`window.muse.notes.list({})`)).data.notes.length
+    const imp = await ev(`window.muse.importFiles()`)
+    check(
+      'import: text and Markdown files become pages, and a picture file is refused with a reason',
+      imp.ok && imp.data.canceled === false && imp.data.imported.length === 2 &&
+        imp.data.skipped.length === 1 && imp.data.skipped[0].name === 'photo.png',
+      JSON.stringify(imp).slice(0, 200)
+    )
+    check(
+      'import: the pages go in one new folder, titled from the file',
+      /^Imported \d/.test(imp.data.folderName) &&
+        imp.data.imported.map((p) => p.title).sort().join('|') === 'Garden Plan|shopping'
+    )
+    const after = (await ev(`window.muse.notes.list({})`)).data.notes
+    check('import: the notebook gained exactly those pages', after.length === before + 2)
+    const garden = await ev(`window.muse.notes.get({ id: '${imp.data.imported.find((p) => p.title === 'Garden Plan').id}' })`)
+    check(
+      'import: formatting arrived (bold, task list) and the quote was noted',
+      JSON.stringify(garden.data.content).includes('"type":"bold"') &&
+        JSON.stringify(garden.data.content).includes('"taskList"') &&
+        imp.data.imported.find((p) => p.title === 'Garden Plan').notes.some((n) => n.includes('quote'))
+    )
+    await mainEval(`globalThis.__openFiles = null`)
+    const cancelledImport = await ev(`window.muse.importFiles()`)
+    check('import: cancelling the picker imports nothing', cancelledImport.ok && cancelledImport.data.canceled === true)
+
+    check('import: the Notebooks page offers Import…', (await goTo('Notebooks')) === 'Notebooks' && (await bodyHas('Import…')))
+
+    // add the pages of a backup
+    const st = (await ev(`window.muse.backup.status()`)).data
+    const bk = st.files.find((f) => f.source === 'auto')
+    const insp = (await ev(`window.muse.backup.inspect({ from: { source: 'auto', name: ${JSON.stringify(bk.name)} } })`)).data
+    const notesBefore = (await ev(`window.muse.notes.list({})`)).data.notes.length
+    const added = await ev(`window.muse.backup.importPages({ token: '${insp.token}' })`)
+    check(
+      'import: a backup’s pages are added as new pages in a new folder',
+      added.ok && /^From backup /.test(added.data.folderName ?? 'From backup ') &&
+        (await ev(`window.muse.notes.list({})`)).data.notes.length === notesBefore + added.data.pages,
+      JSON.stringify(added).slice(0, 160)
+    )
+    const again = await ev(`window.muse.backup.importPages({ token: '${insp.token}' })`)
+    check('import: the same backup cannot be added twice from one check', again.ok === false)
+    check('import: an unknown token is refused', (await ev(`window.muse.backup.importPages({ token: 'zzzzzzzz' })`)).ok === false)
+
+    check('backups: the dialog offers adding pages as copies as well as replacing', await (async () => {
+      await goTo('Backups')
+      await sleep(600)
+      await ev(`[...document.querySelectorAll('main button')].find((b) => b.getAttribute('aria-label')?.startsWith('Restore the backup'))?.click()`)
+      await sleep(900)
+      const ok = (await bodyHas('Add its pages as copies')) && (await bodyHas('Replace everything'))
+      await ev(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Keep what I have')?.click()`)
+      await sleep(400)
+      return ok
+    })())
     mainWs.close()
   }
 
