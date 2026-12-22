@@ -1,0 +1,7 @@
+.text { margin: 0 0 var(--ui-space-3); color: var(--ui-text-muted); }
+.list { margin: 0; padding: 0; list-style: none; border-top: 2px solid var(--ui-border-strong); }
+.item { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space-3); padding: var(--ui-space-3) var(--ui-space-2); border-bottom: 1px solid var(--ui-border-strong); }
+.name { margin: 0; font-weight: 600; }
+.hint { margin: 0; color: var(--ui-text-muted); }
+.result { min-height: 1.4em; margin-top: var(--ui-space-3); }
+.error { color: var(--ui-danger); margin: var(--ui-space-2) 0 0; }

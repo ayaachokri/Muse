@@ -52,6 +52,7 @@ const api: MuseApi = {
     restore: (req) => ipcRenderer.invoke(Channels.trashRestore, req),
     purge: (req) => ipcRenderer.invoke(Channels.trashPurge, req)
   },
+  exportPage: (req) => ipcRenderer.invoke(Channels.notesExport, req),
   recovery: {
     pages: () => ipcRenderer.invoke(Channels.recoveryPages),
     list: (req) => ipcRenderer.invoke(Channels.recoveryList, req),

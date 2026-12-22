@@ -10,10 +10,11 @@ import { Button, Dialog, IconButton } from '../../design-system'
 import { ConfirmDelete } from '../notebooks/ConfirmDelete'
 import { formatWordCount } from '../notebooks/formatNoteDate'
 import { buildExtensions } from './extensions'
-import { AppearanceIcon, BackIcon, RibbonIcon, TearOutIcon } from './icons'
+import { AppearanceIcon, BackIcon, ExportIcon, RibbonIcon, TearOutIcon } from './icons'
 import { AppearanceTray } from './AppearanceTray'
 import { CustomizePanel } from './CustomizePanel'
 import { LinkBar } from './LinkBar'
+import { ExportDialog } from './ExportDialog'
 import { SaveTag } from './SaveTag'
 import {
   initialSession,
@@ -91,6 +92,7 @@ export function NoteEditor({
   const objectsRef = objects.objectsRef
   const [zoom, setZoom] = useState(initialView.zoom)
   const [deskOpen, setDeskOpen] = useState(true)
+  const [exporting, setExporting] = useState(false)
   // Arrange mode: the text is read-only so objects, behind it as well as in front, can be handled.
   const [arrange, setArrange] = useState(initialView.arrange)
   const [snap, setSnap] = useState(true)
@@ -563,6 +565,13 @@ export function NoteEditor({
             <RibbonIcon filled={isFavorite} />
           </IconButton>
           <IconButton
+            label={status === 'saved' ? 'Export this page' : 'Save the page first to export it'}
+            disabled={status !== 'saved'}
+            onClick={() => setExporting(true)}
+          >
+            <ExportIcon />
+          </IconButton>
+          <IconButton
             tone="danger"
             label="Delete this page"
             onClick={() => setDeleting({ busy: false, error: null })}
@@ -597,6 +606,7 @@ export function NoteEditor({
             </>
           }
         />
+        {exporting && <ExportDialog noteId={note.id} onClose={() => setExporting(false)} />}
         {link && (
           <LinkBar
             initialHref={link.href}

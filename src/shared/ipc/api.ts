@@ -43,6 +43,7 @@ import type {
   BackupInspectResponse,
   BackupStatus
 } from '../model/backup'
+import type { ExportRequest, ExportResponse } from '../model/exportPage'
 import type { RecoveryListResponse, RecoveryPage } from '../model/recovery'
 import type { IpcResult } from './result'
 
@@ -95,6 +96,8 @@ export interface MuseApi {
     /** Permanent. Only pages already in the Trash are removed. */
     purge(req: { ids: string[] }): Promise<IpcResult<{ removed: number }>>
   }
+  /** Writes one saved page to a file the person picks. MUSE opens the save dialog itself. */
+  exportPage(req: ExportRequest): Promise<IpcResult<ExportResponse>>
   recovery: {
     /** Pages that have earlier copies kept automatically, the most recently copied first. */
     pages(): Promise<IpcResult<{ pages: RecoveryPage[] }>>

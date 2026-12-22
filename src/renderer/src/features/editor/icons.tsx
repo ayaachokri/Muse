@@ -127,6 +127,13 @@ export const TearOutIcon = () => (
   </Svg>
 )
 
+/** A tray with an arrow leaving it: save a copy of this page as a file. */
+export const ExportIcon = () => (
+  <Svg>
+    <path d="M10 3.4v8.2M6.8 6.6 10 3.4l3.2 3.2M4 11.4v4.2h12v-4.2" />
+  </Svg>
+)
+
 /** Three notebook spines on a shelf: the aesthetic picker. */
 export const AppearanceIcon = () => (
   <Svg>

@@ -2,7 +2,7 @@
 // Usage (Linux CI/sandbox): xvfb-run -a node scripts/smoke.mjs   |   Windows: node scripts/smoke.mjs
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { mkdtempSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import zlib from 'node:zlib'
 import Database from 'better-sqlite3'
@@ -31,7 +31,7 @@ if (
 
 const child = spawn(
   electronBin,
-  ['.', `--remote-debugging-port=${port}`, `--user-data-dir=${userData}`, ...extra],
+  ['.', `--remote-debugging-port=${port}`, '--inspect=9334', `--user-data-dir=${userData}`, ...extra],
   {
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, MUSE_TRACE: '1' }
@@ -145,9 +145,9 @@ try {
     )) === true
   )
   check(
-    'window.muse exposes only {app, assets, backup, db, library, notes, recovery, settings, themes, trash, window}',
+    'window.muse exposes only {app, assets, backup, db, exportPage, library, notes, recovery, settings, themes, trash, window}',
     JSON.stringify(await page.evaluate('Object.keys(window.muse).sort()')) ===
-      '["app","assets","backup","db","library","notes","recovery","settings","themes","trash","window"]'
+      '["app","assets","backup","db","exportPage","library","notes","recovery","settings","themes","trash","window"]'
   )
   check(
     'custom title bar: the page provides a window-drag strip',
@@ -1224,7 +1224,8 @@ try {
       'the dragged object is selected, focused, and the text is untouched',
       after.selected &&
         (await page.evaluate(`document.activeElement?.dataset?.objectId`)) === after.id &&
-        (await textOf()).includes('abc def ghi')
+        (await textOf()).includes('abc def ghi'),
+      JSON.stringify([after.selected, await page.evaluate(`document.activeElement?.tagName + ':' + document.activeElement?.className`), (await textOf()).slice(0, 80)])
     )
     check('desk: a drag makes the page unsaved', (await saveState()) === 'unsaved')
 
@@ -3697,6 +3698,139 @@ try {
         keptNow.copies.some((c) => c.reason === 'pre-restore' && c.title === beforeNow.title) &&
         (await bodyHas('is back on'))
     )
+  }
+
+
+  // ── Phase 6f: export ──
+  {
+    const ev = (e) => page.evaluate(e)
+    // The save dialog is the one thing a script cannot click, so main's dialog is answered from here.
+    const list = await (await fetch('http://127.0.0.1:9334/json/list')).json()
+    const mainWs = new WebSocket(list[0].webSocketDebuggerUrl)
+    await new Promise((r) => (mainWs.onopen = r))
+    let mid = 0
+    const mainEval = (expression) =>
+      new Promise((resolve) => {
+        const my = ++mid
+        const on = (m) => {
+          const msg = JSON.parse(m.data)
+          if (msg.id === my) {
+            mainWs.removeEventListener('message', on)
+            resolve(msg.result?.result?.value ?? msg.result?.exceptionDetails?.text)
+          }
+        }
+        mainWs.addEventListener('message', on)
+        mainWs.send(
+          JSON.stringify({
+            id: my,
+            method: 'Runtime.evaluate',
+            params: { expression, returnByValue: true }
+          })
+        )
+      })
+    const stubbed = await mainEval(
+      `(() => { const { dialog } = process.mainModule.require('electron'); globalThis.__saveTo = null; dialog.showSaveDialog = async () => globalThis.__saveTo ? ({ canceled: false, filePath: globalThis.__saveTo }) : ({ canceled: true }); return 'stubbed' })()`
+    )
+    check('export: the save dialog can be answered from the test', stubbed === 'stubbed', String(stubbed))
+
+    const assetId = new Database(join(userData, 'muse.db'), { readonly: true })
+      .prepare('SELECT id FROM assets LIMIT 1')
+      .pluck()
+      .get()
+    const geometry = { x: 40, y: 60, w: 180, h: 120, rotation: 0, locked: false, opacity: 1 }
+    const evil = '<script>alert(1)</script> & "quotes"'
+    const textDoc = (...c) => ({ type: 'doc', content: c })
+    const para = (...c) => ({ type: 'paragraph', content: c })
+    const txt = (text, marks) => ({ type: 'text', text, ...(marks ? { marks } : {}) })
+    const created = (await ev(`window.muse.notes.create({ title: 'Export me' })`)).data
+    const saved = await ev(
+      `window.muse.notes.save(${JSON.stringify({
+        id: created.id,
+        expectedRevision: created.revision,
+        title: `Export ${evil}`,
+        content: textDoc(
+          { type: 'heading', attrs: { level: 1 }, content: [txt('Big idea')] },
+          para(txt('plain '), txt('strong', [{ type: 'bold' }]), txt(` ${evil}`)),
+          { type: 'bulletList', content: [{ type: 'listItem', content: [para(txt('first item'))] }] }
+        ),
+        objects: [
+          { id: randomUUID(), kind: 'sticky', layer: 'above', ...geometry, style: {}, text: textDoc(para(txt('sticky words'))) },
+          { id: randomUUID(), kind: 'image', layer: 'below', ...geometry, y: 400, style: {}, source: { type: 'asset', id: assetId }, fit: 'cover', frame: 'none' },
+          { id: randomUUID(), kind: 'shape', layer: 'below', ...geometry, y: 800, style: {}, shape: 'star' }
+        ]
+      })})`
+    )
+    check('export: a page with text, a sticky note, a picture and a shape was saved', saved.ok === true)
+
+    const out = join(userData, 'exports')
+    mkdirSync(out, { recursive: true })
+    const run = async (format) => {
+      const file = join(out, `page.${format}`).replace(/\\/g, '\\\\')
+      await mainEval(`globalThis.__saveTo = '${file}'`)
+      return ev(`window.muse.exportPage({ id: '${created.id}', format: '${format}' })`)
+    }
+
+    const md = await run('md')
+    const mdText = existsSync(join(out, 'page.md')) ? readFileSync(join(out, 'page.md'), 'utf8') : ''
+    check(
+      'export: Markdown holds the title, text, formatting and the sticky note',
+      md.ok && md.data.name === 'page.md' && mdText.includes('# Big idea') && mdText.includes('**strong**') &&
+        mdText.includes('- first item') && mdText.includes('sticky words') && mdText.includes('\\[Picture:'),
+      mdText.slice(0, 120)
+    )
+    check(
+      'export: Markdown says what it left out',
+      md.data.notes.some((n) => n.includes('listed by name only')) &&
+        md.data.notes.some((n) => n.includes('1 decoration'))
+    )
+    check('export: the reply names the file, not its path', !md.data.name.includes('/') && !md.data.name.includes('\\'))
+
+    const txtOut = await run('txt')
+    const txtText = readFileSync(join(out, 'page.txt'), 'utf8')
+    check('export: plain text has the words and no markup', txtOut.ok && txtText.includes('Big idea') && !txtText.includes('**'))
+
+    const html = await run('html')
+    const htmlText = readFileSync(join(out, 'page.html'), 'utf8')
+    check(
+      'export: HTML embeds the picture and escapes what was typed',
+      html.ok && htmlText.includes('<img src="data:image/png;base64,') && htmlText.includes('&lt;script&gt;alert(1)') &&
+        !/<script/i.test(htmlText) && htmlText.includes("default-src 'none'")
+    )
+
+    const pdf = await run('pdf')
+    const pdfBytes = existsSync(join(out, 'page.pdf')) ? readFileSync(join(out, 'page.pdf')) : Buffer.alloc(0)
+    check(
+      'export: PDF is a real PDF',
+      pdf.ok && pdfBytes.subarray(0, 5).toString() === '%PDF-' && pdfBytes.length > 1500,
+      `${pdfBytes.length} bytes`
+    )
+    check('export: PDF has at least one page', /\/Type\s*\/Page[^s]/.test(pdfBytes.toString('latin1')))
+
+    await mainEval(`globalThis.__saveTo = null`)
+    const cancelled = await ev(`window.muse.exportPage({ id: '${created.id}', format: 'md' })`)
+    check('export: cancelling the dialog writes nothing and is not an error', cancelled.ok && cancelled.data.canceled === true)
+    const missing = await ev(`window.muse.exportPage({ id: '${randomUUID()}', format: 'md' })`)
+    check('export: a page that does not exist is refused', missing.ok === false)
+    const badFormat = await ev(`window.muse.exportPage({ id: '${created.id}', format: 'docx' })`)
+    check('export: an unknown format is refused', badFormat.ok === false)
+    const trashedId = (await ev(`window.muse.notes.create({ title: 'To trash' })`)).data.id
+    await ev(`window.muse.notes.delete({ id: '${trashedId}' })`)
+    check('export: a page in the Trash cannot be exported', (await ev(`window.muse.exportPage({ id: '${trashedId}', format: 'md' })`)).ok === false)
+
+    // The editor button
+    await ev(`location.hash = '#/notebooks/${created.id}'`)
+    await sleep(1500)
+    check('export: the editor offers Export once the page is saved', await ev(`[...document.querySelectorAll('button')].some((b) => b.getAttribute('aria-label') === 'Export this page' && !b.disabled)`))
+    await ev(`[...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Export this page').click()`)
+    await sleep(700)
+    check(
+      'export: the dialog offers the four formats',
+      (await bodyHas('Export this page')) && (await bodyHas('PDF')) && (await bodyHas('Web page (HTML)')) &&
+        (await bodyHas('Markdown')) && (await bodyHas('Plain text'))
+    )
+    await ev(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Cancel')?.click()`)
+    await sleep(400)
+    mainWs.close()
   }
 
   const popup = await page.evaluate(

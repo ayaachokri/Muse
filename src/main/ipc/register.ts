@@ -9,6 +9,11 @@ import { createFolder, deleteFolder, getLibrary, organizeNote, updateFolder } fr
 import { searchNotes } from '../db/search'
 import { getSetting, setSetting } from '../db/settings'
 import { listRecoveryCopies, listRecoveryPages, restoreRecoveryCopy } from '../db/recovery'
+import { EXPORT_LABELS } from '@shared/model/exportPage'
+import { safeFileName } from '@shared/export/fileName'
+import { fileLabel, loadExportInput, renderForFormat, writeFileAtomic } from '../export/export'
+import { htmlToPdf } from '../export/pdf'
+import { renderHtml } from '@shared/export/render'
 import type { BackupService } from '../backup/service'
 import { stamp } from '../backup/service'
 import { BACKUP_EXTENSION } from '@shared/model/backup'
@@ -100,6 +105,28 @@ export function registerIpc(db: Db, assetsDir: string, opts: RegisterOptions): v
   handle(Channels.trashRestore, ({ id }) => restoreNote(db, id))
   handle(Channels.trashPurge, ({ ids }) => purgeNotes(db, ids))
 
+  handle(Channels.notesExport, async ({ id, format }) => {
+    const note = getNote(db, id) // also proves the page exists before any dialog opens
+    const label = EXPORT_LABELS[format]
+    const picked = await saveDialog({
+      title: `Export as ${label.name}`,
+      defaultPath: `${safeFileName(note.title)}.${label.ext}`,
+      filters: [{ name: label.name, extensions: [label.ext] }]
+    })
+    if (picked.canceled || !picked.filePath) return { canceled: true as const }
+    // The person may type another extension; the format they chose decides the contents.
+    let notes: string[]
+    if (format === 'pdf') {
+      const html = renderHtml(loadExportInput(db, assetsDir, id, true))
+      writeFileAtomic(picked.filePath, await htmlToPdf(html.text))
+      notes = html.notes
+    } else {
+      const out = renderForFormat(db, assetsDir, id, format)
+      writeFileAtomic(picked.filePath, out.text)
+      notes = out.notes
+    }
+    return { canceled: false as const, name: fileLabel(picked.filePath), notes }
+  })
   handle(Channels.recoveryPages, () => ({ pages: listRecoveryPages(db) }))
   handle(Channels.recoveryList, ({ noteId }) => listRecoveryCopies(db, noteId))
   handle(Channels.recoveryRestore, ({ noteId, copyId }) => restoreRecoveryCopy(db, noteId, copyId))
