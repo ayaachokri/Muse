@@ -7,6 +7,7 @@ import type { AppTheme } from '@shared/model/settings'
 import { Events } from '@shared/ipc/channels'
 import type { CloseDecision } from '@shared/model/windowClose'
 import { CloseGuard } from './closeGuard'
+import { logError } from './log'
 
 /** Recolor the native window buttons of every window. Returns false if nothing could be applied. */
 export function applyTitleBarTheme(theme: AppTheme): boolean {
@@ -94,6 +95,23 @@ export function createMainWindow(theme: AppTheme): BrowserWindow {
   })
 
   traceClose(win)
+  win.webContents.on('render-process-gone', (_event, details) => {
+    if (details.reason === 'clean-exit' || win.isDestroyed()) return
+    logError('window process gone', details.reason)
+    const reload =
+      dialog.showMessageBoxSync(win, {
+        type: 'error',
+        title: APP_NAME,
+        message: 'This window stopped working',
+        detail: 'Saved pages are safe. The last few seconds of typing may be missing.',
+        buttons: ['Reload', 'Quit'],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true
+      }) === 0
+    if (reload) win.webContents.reload()
+    else app.quit()
+  })
   attachCloseGuard(win)
   win.once('ready-to-show', () => win.show())
 

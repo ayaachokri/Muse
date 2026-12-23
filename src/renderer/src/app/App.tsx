@@ -10,12 +10,14 @@ import { BackupsPage } from '../features/backups/BackupsPage'
 import { RecoveryPage } from '../features/recovery/RecoveryPage'
 import { TrashPage } from '../features/trash/TrashPage'
 import { AppShell } from './AppShell'
+import { ErrorScreen } from './ErrorScreen'
 
 // A "data router" (rather than <HashRouter>) is what lets the editor pause a navigation
 // to save an open page first (useBlocker). The routes themselves are unchanged.
 const router = createHashRouter([
   {
     element: <AppShell />,
+    errorElement: <ErrorScreen />,
     children: [
       { index: true, element: <HomePage /> },
       { path: 'notebooks', element: <NotebooksPage /> },

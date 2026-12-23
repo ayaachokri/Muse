@@ -1,29 +1,39 @@
-appId: app.muse.notebook
+# Windows installer. Run: npm run dist
+appId: com.muse.notebook # never change after the first release: upgrades are matched on it
 productName: MUSE
+copyright: Copyright © 2026 MUSE
 directories:
-  buildResources: build
   output: dist
+  buildResources: build
 files:
   - out/**
   - package.json
-asar: true
-# better-sqlite3 v13 ships N-API prebuilds inside the npm package, so nothing is compiled.
-npmRebuild: false
+  - '!**/*.{map,tsbuildinfo}'
+  - '!node_modules/better-sqlite3/{deps,src}/**'
+  - '!node_modules/better-sqlite3/binding.gyp'
+  - '!node_modules/node-addon-api/**'
+  - '!node_modules/better-sqlite3/prebuilds/{darwin,linux,linuxmusl}-*'
+  - '!node_modules/better-sqlite3/prebuilds/win32-arm64.node'
+npmRebuild: false # better-sqlite3 ships ready-made binaries
 asarUnpack:
-  - '**/*.node'
-win:
-  target:
-    - target: nsis
-      arch: [x64]
-nsis:
-  oneClick: false
-  perMachine: false
-  allowToChangeInstallationDirectory: true
-  deleteAppDataOnUninstall: false
+  - node_modules/better-sqlite3/prebuilds/**
 electronFuses:
   runAsNode: false
-  enableCookieEncryption: true
   enableNodeOptionsEnvironmentVariable: false
   enableNodeCliInspectArguments: false
   enableEmbeddedAsarIntegrityValidation: true
   onlyLoadAppFromAsar: true
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: MUSE-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: MUSE
+  deleteAppDataOnUninstall: false # notebooks survive uninstall and reinstall

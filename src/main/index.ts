@@ -10,8 +10,22 @@ import { registerAssetProtocol, registerAssetScheme } from './protocol'
 import { hardenWebContents, lockDownSession } from './security'
 import { AppThemeSchema, DEFAULT_APP_THEME } from '@shared/model/settings'
 import { createMainWindow } from './window'
+import { isDamagedDatabaseError } from './backup/rescue'
+import { offerRescue } from './rescueDialog'
+import { logError } from './log'
 
 registerAssetScheme() // must happen before app 'ready'
+app.setAppUserModelId('com.muse.notebook') // must match appId in electron-builder.yml
+
+process.on('unhandledRejection', (reason) => logError('unhandled rejection', reason))
+process.on('uncaughtException', (err) => {
+  logError('uncaught exception', err)
+  dialog.showErrorBox(
+    'MUSE has to close',
+    'Something went wrong. Pages already saved are safe. Details are in the logs folder.'
+  )
+  app.exit(1)
+})
 
 let db: Db | null = null
 let mainWindow: BrowserWindow | null = null
@@ -40,8 +54,19 @@ if (!app.requestSingleInstanceLock()) {
       // A restore the person confirmed last time is put in place before anything opens the database.
       const restored = applyPendingRestore(userData, DB_FILE_NAME, assetsDir)
       clearStaleStaging(userData)
+      const open = (): Db =>
+        openDatabase(join(userData, DB_FILE_NAME), { backupDir: join(userData, 'backups') })
       try {
-        db = openDatabase(join(userData, DB_FILE_NAME), { backupDir: join(userData, 'backups') })
+        try {
+          db = open()
+        } catch (err) {
+          logError('open database', err)
+          if (!isDamagedDatabaseError(err) || !offerRescue(userData, DB_FILE_NAME, assetsDir)) {
+            if (isDamagedDatabaseError(err)) return app.quit()
+            throw err
+          }
+          db = open()
+        }
       } catch (err) {
         dialog.showErrorBox(
           'MUSE could not open its database',
@@ -76,7 +101,7 @@ if (!app.requestSingleInstanceLock()) {
       })
     })
     .catch((err) => {
-      console.error('Fatal startup error', err)
+      logError('startup', err)
       app.quit()
     })
 

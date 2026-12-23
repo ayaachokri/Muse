@@ -24,7 +24,7 @@ export function openDatabase(file: string, options: OpenOptions = {}): Db {
   const db = new Database(file)
   try {
     db.pragma('journal_mode = WAL')
-    db.pragma('synchronous = NORMAL')
+    db.pragma('synchronous = FULL') // a saved page must survive a power cut
     db.pragma('foreign_keys = ON')
     db.pragma('busy_timeout = 3000')
 

@@ -175,7 +175,8 @@ describe('restoring', () => {
     expect(out).toEqual({ applied: true })
     expect(existsSync(join(root, 'pending-restore.json'))).toBe(false)
     expect(existsSync(join(root, 'restore-staging'))).toBe(false)
-    expect(existsSync(join(root, 'backups', 'replaced-by-restore-99', 'muse.db'))).toBe(true)
+    const aside = readdirSync(join(root, 'backups')).find((n) => n.startsWith('replaced-by-restore-'))
+    expect(existsSync(join(root, 'backups', aside!, 'muse.db'))).toBe(true)
 
     db = openDatabase(join(root, 'muse.db'))
     expect(listNotes(db).map((n) => n.id)).toEqual([keep])

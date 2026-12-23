@@ -17,9 +17,16 @@ export function stagingPath(userData: string, token: string): string {
   return join(userData, STAGING_ROOT, token)
 }
 
-export function writePendingRestore(userData: string, token: string): void {
+/** `damaged` marks a rescue: the set-aside files are kept under a name that is never pruned. */
+export type RestoreKind = 'replaced' | 'damaged'
+
+export function writePendingRestore(
+  userData: string,
+  token: string,
+  kind: RestoreKind = 'replaced'
+): void {
   const tmp = join(userData, `${PENDING_FILE}.tmp`)
-  writeFileSync(tmp, JSON.stringify({ token, at: Date.now() }))
+  writeFileSync(tmp, JSON.stringify({ token, kind, at: Date.now() }))
   renameSync(tmp, join(userData, PENDING_FILE))
 }
 
@@ -41,7 +48,13 @@ function copyAssets(from: string, to: string): void {
   }
 }
 
-/** Call once at start-up, before opening the database. Never throws. */
+const SUFFIXES = ['', '-wal', '-shm']
+
+/**
+ * Call once at start-up, before opening the database. Never throws.
+ * Safe to run again after being interrupted at any step: the folder for the replaced data is
+ * named after the note itself, and nothing already in it is ever overwritten.
+ */
 export function applyPendingRestore(
   userData: string,
   dbFileName: string,
@@ -52,45 +65,61 @@ export function applyPendingRestore(
   if (!existsSync(marker)) return { applied: false }
 
   const dbPath = join(userData, dbFileName)
-  const aside = join(userData, 'backups', `replaced-by-restore-${now}`)
-  let movedAside = false
+  let aside: string | null = null
+  const finish = (): void => {
+    rmSync(marker, { force: true })
+    rmSync(join(userData, STAGING_ROOT), { recursive: true, force: true })
+  }
   try {
-    const note = JSON.parse(readFileSync(marker, 'utf8')) as { token?: unknown }
+    const note = JSON.parse(readFileSync(marker, 'utf8')) as {
+      token?: unknown
+      kind?: unknown
+      at?: unknown
+    }
     const token = typeof note.token === 'string' ? note.token : ''
     if (!/^[a-f0-9]{32}$/.test(token)) throw new Error('Bad restore note.')
     const stage = resolve(stagingPath(userData, token))
     if (!stage.startsWith(resolve(userData, STAGING_ROOT) + sep)) throw new Error('Bad restore note.')
+    const at = Number.isSafeInteger(note.at) ? (note.at as number) : now
+    const prefix = note.kind === 'damaged' ? 'damaged' : 'replaced-by-restore'
+    aside = join(userData, 'backups', `${prefix}-${at}`)
+
     const stagedDb = join(stage, 'muse.db')
-    if (!existsSync(stagedDb)) throw new Error('The unpacked backup is missing.')
+    if (!existsSync(stagedDb)) {
+      // Interrupted after the swap, before the note was removed: the restore did happen.
+      if (existsSync(dbPath) && existsSync(join(aside, dbFileName))) {
+        finish()
+        return { applied: true }
+      }
+      throw new Error('The unpacked backup is missing.')
+    }
 
     copyAssets(join(stage, 'assets'), assetsDir) // additive, so safe to do first
 
     mkdirSync(aside, { recursive: true })
-    for (const suffix of ['', '-wal', '-shm']) {
-      if (existsSync(dbPath + suffix)) renameSync(dbPath + suffix, join(aside, dbFileName + suffix))
+    for (const suffix of SUFFIXES) {
+      const kept = join(aside, dbFileName + suffix)
+      if (existsSync(dbPath + suffix) && !existsSync(kept)) renameSync(dbPath + suffix, kept)
     }
-    movedAside = true
     renameSync(stagedDb, dbPath)
 
-    rmSync(marker, { force: true })
-    rmSync(join(userData, STAGING_ROOT), { recursive: true, force: true })
-    pruneReplaced(join(userData, 'backups'))
+    finish()
+    if (prefix === 'replaced-by-restore') pruneReplaced(join(userData, 'backups'), aside)
     return { applied: true }
   } catch (err) {
-    if (movedAside) {
+    if (aside) {
       try {
-        rmSync(dbPath, { force: true })
-        for (const suffix of ['', '-wal', '-shm']) {
-          if (existsSync(join(aside, dbFileName + suffix))) {
-            renameSync(join(aside, dbFileName + suffix), dbPath + suffix)
-          }
+        for (const suffix of SUFFIXES) {
+          const kept = join(aside, dbFileName + suffix)
+          if (!existsSync(kept)) continue
+          rmSync(dbPath + suffix, { force: true })
+          renameSync(kept, dbPath + suffix)
         }
       } catch {
         /* the moved-aside copy stays in `aside` for manual recovery */
       }
     }
-    rmSync(marker, { force: true })
-    rmSync(join(userData, STAGING_ROOT), { recursive: true, force: true })
+    finish()
     return {
       applied: false,
       failed: `The restore could not be finished (${err instanceof Error ? err.message : 'unknown error'}). Your previous data was kept.`
@@ -98,12 +127,13 @@ export function applyPendingRestore(
   }
 }
 
-function pruneReplaced(backupsDir: string): void {
+/** Keeps the newest replaced copies; `current` is never removed, whatever the clock says. */
+function pruneReplaced(backupsDir: string, current: string): void {
   if (!existsSync(backupsDir)) return
   const old = readdirSync(backupsDir)
-    .filter((n) => /^replaced-by-restore-\d+$/.test(n))
+    .filter((n) => /^replaced-by-restore-\d+$/.test(n) && join(backupsDir, n) !== current)
     .sort((a, b) => Number(b.split('-').pop()) - Number(a.split('-').pop()))
-    .slice(KEEP_REPLACED)
+    .slice(KEEP_REPLACED - 1)
   for (const n of old) rmSync(join(backupsDir, n), { recursive: true, force: true })
 }
 
