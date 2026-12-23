@@ -1,5 +1,6 @@
 import { EditorContent, useEditor, useEditorState, type JSONContent } from '@tiptap/react'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { Selection } from '@tiptap/pm/state'
 import { Link, useBlocker, useNavigate } from 'react-router'
 import { countWords, type NoteDoc } from '@shared/model/noteDoc'
@@ -42,6 +43,21 @@ import styles from './NoteEditor.module.css'
 import themed from './ThemedPage.module.css'
 
 const BRIDGE_DOWN = { code: 'INTERNAL', message: 'Could not reach MUSE’s storage.' }
+
+/* Editor blocks are immutable, so only the block being typed in has to be counted again. */
+const blockWords = new WeakMap<object, number>()
+function liveWordCount(doc: ProseMirrorNode): number {
+  let total = 0
+  doc.forEach((block) => {
+    let n = blockWords.get(block)
+    if (n === undefined) {
+      n = countWords(block.textBetween(0, block.content.size, '\n'))
+      blockWords.set(block, n)
+    }
+    total += n
+  })
+  return total
+}
 
 /**
  * One open page: title, rich-text body, saving.
@@ -194,7 +210,7 @@ export function NoteEditor({
     editor,
     selector: ({ editor: e }) => ({
       empty: e.isEmpty,
-      words: countWords(e.state.doc.textBetween(0, e.state.doc.content.size, '\n'))
+      words: liveWordCount(e.state.doc)
     })
   })
 
@@ -671,6 +687,9 @@ export function NoteEditor({
           >
             {objectLayer('below')}
             <div ref={marquee.boxRef} className={styles.marquee} data-layer="marquee" aria-hidden />
+            <h1 style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>
+              {title || 'Untitled page'}
+            </h1>
             <input
               ref={titleInput}
               data-role="title"

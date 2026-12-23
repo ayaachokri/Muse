@@ -68,7 +68,6 @@ export function Sidebar() {
         <Tab item={SETTINGS_NAV} />
         <div className={styles.meta}>
           <span className={styles.version}>{version}</span>
-          <span className={styles.draft}>PREVIEW</span>
           <button
             type="button"
             className={styles.toggle}

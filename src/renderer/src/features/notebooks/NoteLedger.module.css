@@ -5,6 +5,8 @@
   border-top: 2px solid var(--ui-border-strong);
 }
 .entry {
+  content-visibility: auto; /* off-screen rows are not laid out */
+  contain-intrinsic-size: auto 84px;
   position: relative;
   display: grid;
   grid-template-columns: 1fr auto;

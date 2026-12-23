@@ -22,17 +22,6 @@ function dayOfYear(d: Date): number {
   )
 }
 
-type Step = { text: string; state: 'done' | 'next' | 'later'; when: string }
-const STEPS: Step[] = [
-  { text: 'A secure desktop foundation', state: 'done', when: 'Phase 1' },
-  { text: 'Design system & 14 aesthetics', state: 'done', when: 'Phase 2' },
-  { text: 'Notes & the rich-text editor', state: 'done', when: 'Phase 3' },
-  { text: 'Fonts, colours, page backgrounds & your own presets', state: 'done', when: 'Phase 4' },
-  { text: 'Stickers, photos & free layout', state: 'next', when: 'Phase 5 · next up' },
-  { text: 'Search, recovery & export', state: 'later', when: 'Phase 6' },
-  { text: 'Polish & a real installer', state: 'later', when: 'Phase 7' }
-]
-
 export function HomePage() {
   const now = new Date()
   const date = new Intl.DateTimeFormat('en-GB', {
@@ -50,8 +39,8 @@ export function HomePage() {
         {greeting(now)} — <em>what will you create?</em>
       </h1>
       <p className={styles.lead}>
-        MUSE is a notebook where every page can have its own personality. The writing tools are on
-        their way; the {PLANNED_AESTHETIC_COUNT} worlds to write in are already here.
+        MUSE is a notebook where every page can have its own personality, with {PLANNED_AESTHETIC_COUNT}{' '}
+        worlds to write in.
       </p>
 
       {world && (
@@ -70,9 +59,6 @@ export function HomePage() {
             <ButtonLink to="/aesthetics" variant="primary">
               Open the shelf <ArrowRight size={16} aria-hidden="true" />
             </ButtonLink>
-            <p className={styles.fine}>
-              Preview only — applying a world to a real note arrives with the editor.
-            </p>
           </div>
           <div className={styles.stage} style={toCssVars(tokens) as React.CSSProperties}>
             <div className={styles.paper}>
@@ -82,7 +68,7 @@ export function HomePage() {
         </section>
       )}
 
-      <h2 className={styles.sectionTitle}>How MUSE will feel</h2>
+      <h2 className={styles.sectionTitle}>How MUSE feels</h2>
       <div className={styles.objects}>
         <article className={styles.indexCard}>
           <h3>Presets inspire</h3>
@@ -104,25 +90,6 @@ export function HomePage() {
         </article>
       </div>
 
-      <h2 className={styles.sectionTitle}>Where we are</h2>
-      <section className={styles.sheet} aria-label="Progress checklist">
-        <span className={`${styles.tape} ${styles.tapeL}`} aria-hidden="true" />
-        <span className={`${styles.tape} ${styles.tapeR}`} aria-hidden="true" />
-        <ol>
-          {STEPS.map((s) => (
-            <li key={s.text} data-state={s.state}>
-              <span
-                className={styles.mark}
-                aria-label={s.state === 'done' ? 'Done' : s.state === 'next' ? 'Next' : 'Planned'}
-              >
-                {s.state === 'done' ? '✓' : ''}
-              </span>
-              <span className={styles.item}>{s.text}</span>
-              <span className={styles.when}>{s.when}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
     </>
   )
 }

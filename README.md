@@ -1,40 +1,45 @@
 # MUSE
 
-A highly customizable digital notebook for Windows. Electron · React · TypeScript · Vite · SQLite (TipTap arrives in Phase 4).
+A desktop notebook for Windows where every page can have its own look. Everything is stored on
+your computer: no account and no cloud.
 
-> **Status:** Phase 1 — desktop foundation (milestone M1.1). Not a note app yet: this milestone proves the secure
-> Electron ↔ IPC ↔ SQLite pipeline. See `docs/` for the full blueprint and roadmap.
+![Home](docs/screenshots/home.png)
 
-## Requirements
+| Editor | Notebooks | Aesthetics |
+| --- | --- | --- |
+| ![Editor](docs/screenshots/editor.png) | ![Notebooks](docs/screenshots/notebooks.png) | ![Aesthetics](docs/screenshots/aesthetics.png) |
 
-- Windows 10/11 (x64), Node.js ≥ 22.12 (developed on 24), npm, Git. **No C++ build tools needed.**
+(Screenshots were captured from the Linux test build.)
 
-## Commands
+## Features
+- Rich-text editor with autosave
+- 14 aesthetics, custom fonts, colours, page backgrounds and your own presets
+- Sticky notes, text boxes, shapes and pictures you can move and resize
+- Folders, tags, favourites, search, Trash and recovery copies
+- Backup and restore, import (Markdown, text), export (PDF, web page, Markdown, text)
 
-| Command                                                       | What it does                                                                     |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `npm install`                                                 | Install dependencies (downloads the Electron binary once).                       |
-| `npm run dev`                                                 | Start MUSE with hot reload.                                                      |
-| `npm test`                                                    | Unit tests (Vitest): migrations, schema, search, IPC validation, security rules. |
-| `npm run lint` / `npm run typecheck` / `npm run format:check` | Static checks.                                                                   |
-| `npm run build`                                               | Production build into `out/`.                                                    |
-| `npm run smoke`                                               | Build, launch the real app and verify security/IPC/DB via DevTools protocol.     |
-| `npm run dist`                                                | Build the Windows installer into `dist/` (milestone M1.2).                       |
+## Install
+Run `MUSE-Setup-1.0.0.exe`. The installer is not code-signed, so Windows may say “Windows
+protected your PC”: choose **More info**, then **Run anyway**. Only do this for a file you built
+yourself or trust. A signed release needs a code-signing certificate.
 
-## Project layout
+Your notebook is in `%APPDATA%\MUSE` and is kept when you upgrade or uninstall.
 
+## Development
+Needs Node.js 24 (with npm 11).
+
+```powershell
+npm ci
+npm run dev     # run the app
+npm run dist    # build the installer into dist\
 ```
-src/shared/    types, Zod IPC contract, security predicates, CSP — imported by every process
-src/main/      Electron main: window, security, SQLite (db/), IPC (ipc/), muse-asset:// protocol
-src/preload/   the single contextBridge → window.muse
-src/renderer/  React UI (sandboxed; no Node, no fs)
-tests/unit/    Vitest
-scripts/       smoke.mjs (end-to-end check of the built app)
-docs/          PRODUCT_SPEC · ARCHITECTURE · DATA_MODEL · ROADMAP · DESIGN_SYSTEM
-```
 
-Dependency rule (enforced by ESLint): `renderer → shared`, `main → shared`, `preload → shared`; never `renderer → main`.
+Built with Electron, React, TypeScript, electron-vite, TipTap, SQLite (better-sqlite3) and Zod.
 
-## Where is my data?
+- [User guide](USER_GUIDE.md)
+- [Development guide](DEVELOPMENT.md): architecture, database, testing, packaging
 
-`%APPDATA%\MUSE\` → `muse.db` (+ `-wal`/`-shm`), `assets\`, `backups\`.
+## Known limitations
+- Windows x64 only. No sync and no automatic updates.
+- Pictures that are no longer used stay on disk.
+- Very large photos have not been stress tested.

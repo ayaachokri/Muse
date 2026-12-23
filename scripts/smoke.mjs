@@ -217,10 +217,8 @@ try {
     )
   )
   check(
-    'Home roadmap matches the project: Phases 1–4 done, Phase 5 next up',
-    (await bodyHas('Phase 5 · next up')) === true &&
-      (await bodyHas('Phase 3 · next up')) === false &&
-      (await page.evaluate(`document.querySelectorAll('li[data-state="done"]').length`)) === 4
+    'Home shows no development roadmap',
+    (await bodyHas('next up')) === false && (await bodyHas('on their way')) === false
   )
   check(
     'sidebar → Notebooks (a fresh notebook invites its first page)',
