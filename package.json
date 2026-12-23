@@ -22,7 +22,8 @@
     "test:watch": "vitest",
     "dist": "npm run build && electron-builder --win",
     "smoke": "npm run build && node scripts/smoke.mjs",
-    "postinstall": "node scripts/ensure-electron.mjs"
+    "postinstall": "node scripts/ensure-electron.mjs",
+    "restore-e2e": "npm run build && node scripts/restore-e2e.mjs"
   },
   "dependencies": {
     "better-sqlite3": "13.0.3",
