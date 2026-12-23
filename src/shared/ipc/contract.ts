@@ -168,7 +168,15 @@ export const contract = {
     res: AssetsImportResponseSchema
   },
   [Channels.assetsImportFromDialog]: { req: z.undefined(), res: AssetsImportResponseSchema },
-  [Channels.assetsGetInfo]: { req: AssetsGetInfoRequestSchema, res: AssetInfoSchema }
+  [Channels.assetsGetInfo]: { req: AssetsGetInfoRequestSchema, res: AssetInfoSchema },
+  [Channels.assetsCleanUp]: {
+    req: z.undefined(),
+    res: z.object({
+      outcome: z.enum(['none', 'cancelled', 'removed']),
+      count: z.number().int().nonnegative(),
+      bytes: z.number().nonnegative()
+    })
+  }
 } as const
 
 export type Channel = keyof typeof contract

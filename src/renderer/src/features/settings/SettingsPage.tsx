@@ -47,6 +47,19 @@ export function SettingsPage() {
   const info = useIpc(infoCall, nonce)
   const health = useIpc(healthCall, nonce)
   const { theme, setTheme, saveError } = useAppTheme()
+  const [cleaned, setCleaned] = useState('')
+  const cleanUp = async (): Promise<void> => {
+    const result = await window.muse.assets.cleanUp()
+    if (!result.ok) return setCleaned(result.error.message)
+    const { outcome, count } = result.data
+    setCleaned(
+      outcome === 'none'
+        ? 'There are no unused pictures to remove.'
+        : outcome === 'removed'
+          ? `Removed ${count} unused picture${count === 1 ? '' : 's'}.`
+          : 'Nothing was removed.'
+    )
+  }
 
   return (
     <>
@@ -137,14 +150,21 @@ export function SettingsPage() {
         />
       </Card>
 
-      <Card as="section" tone="tinted" aria-labelledby="future">
-        <div className={styles.future}>
-          <Badge tone="warning">Not implemented yet</Badge>
-          <p id="future">
-            Appearance (light/dark app themes), fonts and backup options arrive in the next
-            milestones.
-          </p>
+      <Card as="section" className={styles.section} aria-labelledby="storage">
+        <div className={styles.sectionHead}>
+          <h2 id="storage">Storage</h2>
         </div>
+        <div className={styles.row}>
+          <p className={styles.key}>
+            Pictures you no longer use stay on this PC until you remove them.
+          </p>
+          <Button variant="secondary" onClick={() => void cleanUp()}>
+            Clean up unused pictures
+          </Button>
+        </div>
+        <p className={styles.muted} role="status">
+          {cleaned}
+        </p>
       </Card>
     </>
   )

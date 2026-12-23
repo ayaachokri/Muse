@@ -138,5 +138,9 @@ export interface MuseApi {
     /** Dropped or pasted pictures, as bytes. Files are identified by content, not by name. */
     importBytes(req: AssetsImportBytesRequest): Promise<IpcResult<AssetsImportResponse>>
     getInfo(req: AssetsGetInfoRequest): Promise<IpcResult<AssetInfo>>
+    /** MUSE asks the person before anything is removed. */
+    cleanUp(): Promise<
+      IpcResult<{ outcome: 'none' | 'cancelled' | 'removed'; count: number; bytes: number }>
+    >
   }
 }

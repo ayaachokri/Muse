@@ -78,7 +78,8 @@ const api: MuseApi = {
   assets: {
     importFromDialog: () => ipcRenderer.invoke(Channels.assetsImportFromDialog),
     importBytes: (req) => ipcRenderer.invoke(Channels.assetsImportBytes, req),
-    getInfo: (req) => ipcRenderer.invoke(Channels.assetsGetInfo, req)
+    getInfo: (req) => ipcRenderer.invoke(Channels.assetsGetInfo, req),
+    cleanUp: () => ipcRenderer.invoke(Channels.assetsCleanUp)
   }
 }
 

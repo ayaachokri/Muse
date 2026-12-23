@@ -46,6 +46,10 @@ anything.
 If MUSE says the database is damaged, choose **Restore newest backup**. The damaged files are
 kept in `%APPDATA%\MUSE\backups`.
 
+## Storage
+**Settings → Clean up unused pictures** permanently removes pictures that no page, Trash item,
+recovery copy or saved look uses. It asks first, and skips pictures added in the last hour.
+
 ## Import and export
 - **Notebooks → Import…** reads `.md`, `.markdown`, `.txt` and `.text` files.
 - The export button on a page makes a PDF, web page, Markdown or plain-text file. Wait until the

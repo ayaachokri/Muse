@@ -1,3 +1,4 @@
+import { findUnusedAssets, removeAssets } from '../assets/cleanup'
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { Channels } from '@shared/ipc/channels'
 import type { Channel } from '@shared/ipc/contract'
@@ -205,6 +206,29 @@ export function registerIpc(db: Db, assetsDir: string, opts: RegisterOptions): v
   handle(Channels.assetsImportBytes, ({ name, bytes }) =>
     importBytesResponse(db, assetsDir, name, bytes)
   )
+  handle(Channels.assetsCleanUp, async () => {
+    const unused = findUnusedAssets(db)
+    const count = unused.length
+    const bytes = unused.reduce((sum, a) => sum + a.byteSize, 0)
+    if (count === 0) return { outcome: 'none' as const, count, bytes }
+    const options = {
+      type: 'warning' as const,
+      title: 'MUSE',
+      message: `Remove ${count} unused picture${count === 1 ? '' : 's'}?`,
+      detail: `This frees ${(bytes / 1024 / 1024).toFixed(1)} MB. No page, Trash item, recovery copy or saved look uses them. Older backups still contain them.`,
+      buttons: ['Keep them', 'Remove'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true
+    }
+    const win = parent()
+    const answer = win
+      ? await dialog.showMessageBox(win, options)
+      : await dialog.showMessageBox(options)
+    if (answer.response !== 1) return { outcome: 'cancelled' as const, count, bytes }
+    removeAssets(db, assetsDir, findUnusedAssets(db)) // looked up again: the dialog was open
+    return { outcome: 'removed' as const, count, bytes }
+  })
   handle(Channels.assetsGetInfo, ({ id }) => getAssetInfo(db, assetsDir, id))
   handle(Channels.assetsImportFromDialog, async () => {
     const options = {
