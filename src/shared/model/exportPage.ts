@@ -1,10 +1,15 @@
 import { z } from 'zod'
 
-export const EXPORT_FORMATS = ['pdf', 'html', 'md', 'txt'] as const
+export const EXPORT_FORMATS = ['styled', 'pdf', 'html', 'md', 'txt'] as const
 export type ExportFormat = (typeof EXPORT_FORMATS)[number]
 
 export const EXPORT_LABELS: Record<ExportFormat, { name: string; ext: string; hint: string }> = {
-  pdf: { name: 'PDF', ext: 'pdf', hint: 'To print or send. Pictures and notes included.' },
+  styled: {
+    name: 'PDF, as it looks',
+    ext: 'pdf',
+    hint: 'Your colours, fonts and layout, on one long page.'
+  },
+  pdf: { name: 'PDF, plain', ext: 'pdf', hint: 'To print on paper. Text first, then pictures.' },
   html: { name: 'Web page (HTML)', ext: 'html', hint: 'One file; pictures are inside it.' },
   md: { name: 'Markdown', ext: 'md', hint: 'Plain text with simple formatting marks.' },
   txt: { name: 'Plain text', ext: 'txt', hint: 'Just the words.' }
@@ -12,7 +17,14 @@ export const EXPORT_LABELS: Record<ExportFormat, { name: string; ext: string; hi
 
 export const ExportRequestSchema = z.strictObject({
   id: z.uuid(),
-  format: z.enum(EXPORT_FORMATS)
+  format: z.enum(EXPORT_FORMATS),
+  /** Size of the on-screen copy in CSS pixels; needed for `styled` only. */
+  size: z
+    .strictObject({
+      width: z.number().int().min(100).max(10_000),
+      height: z.number().int().min(100).max(500_000)
+    })
+    .optional()
 })
 export type ExportRequest = z.infer<typeof ExportRequestSchema>
 

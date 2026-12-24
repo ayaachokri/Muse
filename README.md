@@ -19,7 +19,7 @@ your computer: no account and no cloud.
 - Backup and restore, import (Markdown, text), export (PDF, web page, Markdown, text)
 
 ## Install
-Run `MUSE-Setup-1.0.1.exe`. The installer is not code-signed, so Windows may say “Windows
+Run `MUSE-Setup-1.0.2.exe`. The installer is not code-signed, so Windows may say “Windows
 protected your PC”: choose **More info**, then **Run anyway**. Only do this for a file you built
 yourself or trust. A signed release needs a code-signing certificate.
 

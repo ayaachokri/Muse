@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { EXPORT_FORMATS, EXPORT_LABELS, type ExportFormat } from '@shared/model/exportPage'
 import { Button, Dialog } from '../../design-system'
+import { makePrintCopy } from './printCopy'
 import styles from './ExportDialog.module.css'
 
 interface Done {
@@ -17,7 +18,11 @@ export function ExportDialog({ noteId, onClose }: { noteId: string; onClose: () 
   const run = async (format: ExportFormat) => {
     setBusy(format)
     setError(null)
-    const result = await window.muse.exportPage({ id: noteId, format }).catch(() => null)
+    const copy = format === 'styled' ? await makePrintCopy().catch(() => null) : null
+    const result = await window.muse
+      .exportPage({ id: noteId, format, ...(copy && { size: copy.size }) })
+      .catch(() => null)
+    copy?.remove()
     setBusy(null)
     if (!result) setError('Could not reach MUSE’s storage.')
     else if (!result.ok) setError(result.error.message)
@@ -38,8 +43,8 @@ export function ExportDialog({ noteId, onClose }: { noteId: string; onClose: () 
       }
     >
       <p className={styles.text}>
-        You get a clean copy of the page saved so far: its text first, then its sticky notes, text
-        boxes and pictures from top to bottom. The page itself is not changed.
+        Choose the PDF that looks like your page, or a plain copy with the text first and then
+        sticky notes and pictures. The page itself is not changed.
       </p>
       <ul className={styles.list}>
         {EXPORT_FORMATS.map((f) => (

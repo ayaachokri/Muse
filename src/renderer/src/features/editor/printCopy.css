@@ -1,0 +1,31 @@
+.muse-print-copy {
+  position: absolute;
+  top: 0;
+  left: -100000px;
+}
+
+@media print {
+  body:has(> .muse-print-copy) {
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    min-height: 0;
+  }
+  body:has(> .muse-print-copy) > :not(.muse-print-copy) {
+    display: none !important;
+  }
+  .muse-print-copy {
+    position: static;
+  }
+  .muse-print-copy * {
+    print-color-adjust: exact;
+    animation: none !important;
+    caret-color: transparent;
+  }
+}
+
+/* the desk fills the sheet of paper: no outer spacing around it */
+.muse-print-copy > * {
+  margin: 0 !important;
+  box-shadow: none !important;
+}

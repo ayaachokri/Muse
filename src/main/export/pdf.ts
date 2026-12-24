@@ -36,3 +36,23 @@ export async function htmlToPdf(html: string): Promise<Buffer> {
     rmSync(dir, { recursive: true, force: true })
   }
 }
+
+/** PDF readers stop at 200 inches, so a longer page continues onto the next sheet. */
+const MAX_INCHES = 200
+
+/**
+ * The styled PDF: MUSE's own window printed with its print styles, which show only the still copy
+ * of the page the renderer prepared. One sheet, exactly the size of the page.
+ */
+export async function windowToPdf(
+  win: BrowserWindow,
+  size: { width: number; height: number }
+): Promise<{ pdf: Buffer; split: boolean }> {
+  const height = (size.height + 2) / 96 // a hair of slack, or a blank second sheet appears
+  const pdf = await win.webContents.printToPDF({
+    pageSize: { width: size.width / 96, height: Math.min(height, MAX_INCHES) },
+    margins: { top: 0, bottom: 0, left: 0, right: 0 },
+    printBackground: true
+  })
+  return { pdf, split: height > MAX_INCHES }
+}

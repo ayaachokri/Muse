@@ -52,7 +52,9 @@ recovery copy or saved look uses. It asks first, and skips pictures added in the
 
 ## Import and export
 - **Notebooks → Import…** reads `.md`, `.markdown`, `.txt` and `.text` files.
-- The export button on a page makes a PDF, web page, Markdown or plain-text file. Wait until the
+- The export button on a page makes a PDF, web page, Markdown or plain-text file. **PDF, as it
+  looks** keeps your colours, fonts and layout on one long page. **PDF, plain** and the web page
+  use a plain white design for reading and printing. Wait until the
   page shows **Saved**. Text formats list pictures by name.
 
 ## Keyboard shortcuts

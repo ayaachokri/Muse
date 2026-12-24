@@ -1,3 +1,4 @@
+import { IpcException } from '@shared/ipc/result'
 import { findUnusedAssets, removeAssets } from '../assets/cleanup'
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { Channels } from '@shared/ipc/channels'
@@ -13,7 +14,7 @@ import { listRecoveryCopies, listRecoveryPages, restoreRecoveryCopy } from '../d
 import { EXPORT_LABELS } from '@shared/model/exportPage'
 import { safeFileName } from '@shared/export/fileName'
 import { fileLabel, loadExportInput, renderForFormat, writeFileAtomic } from '../export/export'
-import { htmlToPdf } from '../export/pdf'
+import { htmlToPdf, windowToPdf } from '../export/pdf'
 import { renderHtml } from '@shared/export/render'
 import { importTextFiles } from '../import/importFiles'
 import { IMPORT_EXTENSIONS } from '@shared/model/importPages'
@@ -118,7 +119,7 @@ export function registerIpc(db: Db, assetsDir: string, opts: RegisterOptions): v
     return importTextFiles(db, picked.filePaths)
   })
   handle(Channels.backupImportPages, ({ token }) => backups.importPages(token))
-  handle(Channels.notesExport, async ({ id, format }) => {
+  handle(Channels.notesExport, async ({ id, format, size }) => {
     const note = getNote(db, id) // also proves the page exists before any dialog opens
     const label = EXPORT_LABELS[format]
     const picked = await saveDialog({
@@ -129,7 +130,15 @@ export function registerIpc(db: Db, assetsDir: string, opts: RegisterOptions): v
     if (picked.canceled || !picked.filePath) return { canceled: true as const }
     // The person may type another extension; the format they chose decides the contents.
     let notes: string[]
-    if (format === 'pdf') {
+    if (format === 'styled') {
+      const win = parent() ?? BrowserWindow.getAllWindows()[0]
+      if (!win || !size) {
+        throw new IpcException('VALIDATION', 'The page could not be prepared. Try again.')
+      }
+      const out = await windowToPdf(win, size)
+      writeFileAtomic(picked.filePath, out.pdf)
+      notes = out.split ? ['This page is very long, so it continues onto a second sheet.'] : []
+    } else if (format === 'pdf') {
       const html = renderHtml(loadExportInput(db, assetsDir, id, true))
       writeFileAtomic(picked.filePath, await htmlToPdf(html.text))
       notes = html.notes
